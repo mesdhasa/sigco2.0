@@ -253,7 +253,7 @@ font-size: 28px;
 </td>
 
 <td class='td1 span_left8 size2'>
-<span class='mes_p1 color'>".$rs->country_unloading."</span><br/>
+<span class='mes_p1 color'>".(!empty($rs->unloading_nom) ? $rs->unloading_nom.' ('.$rs->country_unloading.')' : $rs->country_unloading)."</span><br/>
 <span ></span>
 </td></tr>
 

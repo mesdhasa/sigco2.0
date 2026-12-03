@@ -119,13 +119,13 @@ $sum_total_air_fees_usd=0;
 $sum_total_air_fees_htg=0;
 for ($a = 0; $a < sigco_count($sum_tab['id']); $a++) {
 
-$sum_total_air_fees_usd+=sigco_array_sum($sum_tab['air_fees_usd'][$sum_tab['id'][$a]]);
-$sum_total_air_fees_htg+=sigco_array_sum($sum_tab['air_fees_htg'][$sum_tab['id'][$a]]);
+$sum_total_air_fees_usd+=sigco_array_sum($sum_tab['air_fees_usd'][$sum_tab['id'][$a]] ?? NULL);
+$sum_total_air_fees_htg+=sigco_array_sum($sum_tab['air_fees_htg'][$sum_tab['id'][$a]] ?? NULL);
 
 $content .= "<tr  class=\"color\" >
 <td  class='color2'  align='center'>".$sum_tab['compagnie'][$sum_tab['id'][$a]]."</td>
-<td  align='center'>".sigco_array_sum($sum_tab['air_fees_usd'][$sum_tab['id'][$a]])."</td>
-<td  align='center'>".sigco_array_sum($sum_tab['air_fees_htg'][$sum_tab['id'][$a]])."</td>
+<td  align='center'>".sigco_array_sum($sum_tab['air_fees_usd'][$sum_tab['id'][$a]] ?? NULL)."</td>
+<td  align='center'>".sigco_array_sum($sum_tab['air_fees_htg'][$sum_tab['id'][$a]] ?? NULL)."</td>
 
 </tr>";
 }

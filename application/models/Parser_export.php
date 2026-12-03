@@ -277,8 +277,11 @@
 				}
 				public function get_lemanifeste2($id)
 				{
+				$this->db->select('manifeste.*, compaganie.*, cu.nom AS unloading_nom', FALSE);
 				$this->db->where('id_manifeste', $id);
 				$this->db->join('compaganie', 'compaganie.idcompagnie= manifeste.idcompagnie','inner');
+				// Bloc 03 : nom de la destination (Country of Unloading) pour le PDF
+				$this->db->join('country_of_unloading cu', 'cu.code = manifeste.country_unloading', 'left');
 				$query = $this->db->get('manifeste');
 				return $query->result();
 				}
@@ -896,39 +899,66 @@
 				}
 
 				// ----------------------------------------------------------------
-				// Bloc 03 - Points de chargement (Point of Loading) dynamiques.
+				// Bloc 03 (complements) - referentiels du manifeste : points de
+				// chargement (point_of_loading) et pays de dechargement
+				// (country_of_unloading). Memes colonnes : cle, code, nom, statut.
 				// ----------------------------------------------------------------
-				public function get_points_of_loading($actifs_seulement = TRUE)
+				private function _referentiel($type)
 				{
+				return ($type === 'unloading')
+					? array('table' => 'country_of_unloading', 'cle' => 'id_pays')
+					: array('table' => 'point_of_loading', 'cle' => 'id_point');
+				}
+
+				public function referentiel_tous($type, $actifs_seulement = FALSE)
+				{
+				$r = $this->_referentiel($type);
 				if ($actifs_seulement)
 				{
 				$this->db->where('statut', 1);
 				}
 				$this->db->order_by('nom', 'ASC');
-				return $this->db->get('point_of_loading')->result();
+				return $this->db->get($r['table'])->result();
 				}
 
-				public function point_actif($code)
+				public function referentiel_compter($type)
 				{
-				$ligne = $this->db->where('code', (string) $code)->where('statut', 1)
-					->limit(1)->get('point_of_loading')->row();
+				$r = $this->_referentiel($type);
+				return (int) $this->db->count_all($r['table']);
+				}
+
+				public function referentiel_page($type, $limit, $offset)
+				{
+				$r = $this->_referentiel($type);
+				$this->db->select($r['cle'].' AS id, code, nom, statut', FALSE)->order_by('nom', 'ASC');
+				return $this->db->get($r['table'], (int) $limit, (int) $offset)->result();
+				}
+
+				/** Ligne par code, active ou non (controle des doublons). */
+				public function referentiel_par_code($type, $code)
+				{
+				$r = $this->_referentiel($type);
+				return $this->db->where('code', (string) $code)->limit(1)->get($r['table'])->row();
+				}
+
+				/** Ligne active par code (validation d'un choix dans le formulaire du manifeste). */
+				public function referentiel_actif($type, $code)
+				{
+				$r = $this->_referentiel($type);
+				$ligne = $this->db->where('code', (string) $code)->where('statut', 1)->limit(1)->get($r['table'])->row();
 				return $ligne ? $ligne : NULL;
 				}
 
-				public function add_point_of_loading($data)
+				public function referentiel_ajouter($type, $code, $nom)
 				{
-				return $this->db->insert('point_of_loading', $data);
+				$r = $this->_referentiel($type);
+				return $this->db->insert($r['table'], array('code' => $code, 'nom' => $nom, 'statut' => 1));
 				}
 
-				public function compter_points_of_loading()
+				public function referentiel_modifier($type, $id, $nom, $statut)
 				{
-				return (int) $this->db->count_all('point_of_loading');
-				}
-
-				public function get_points_of_loading_page($limit, $offset)
-				{
-				$this->db->order_by('nom', 'ASC');
-				return $this->db->get('point_of_loading', (int) $limit, (int) $offset)->result();
+				$r = $this->_referentiel($type);
+				return $this->db->where($r['cle'], (int) $id)->update($r['table'], array('nom' => $nom, 'statut' => $statut ? 1 : 0));
 				}
 
 				// ----------------------------------------------------------------
@@ -1001,7 +1031,7 @@
 				{
 				$this->db->from('manifeste m')
 					->join('compaganie cp', 'cp.idcompagnie = m.idcompagnie', 'left');
-				$this->db->select("m.id_manifeste as id, m.flight as reference, cp.compagnie as transporteur, m.date as date_doc, m.cree_par_nom, m.cree_entreprise, m.cree_ville, m.cree_le, m.modif_par_nom, m.modif_le", FALSE);
+				$this->db->select("m.id_manifeste as id, m.flight as reference, cp.compagnie as transporteur, m.date as date_doc, m.cree_par_nom, m.cree_entreprise, m.cree_ville, m.cree_localisation, m.cree_le, m.modif_par_nom, m.modif_le", FALSE);
 				if ($comp > 0) { $this->db->where('m.idcompagnie', $comp); }
 				if ($date1 !== '' && $date2 !== '') { $this->db->where('DATE(m.cree_le) >=', sigco_date($date1))->where('DATE(m.cree_le) <=', sigco_date($date2)); }
 				$this->db->order_by('m.cree_le IS NULL, m.cree_le DESC, m.id_manifeste DESC', '', FALSE);
@@ -1010,7 +1040,7 @@
 				{
 				$this->db->from('warehouse w')
 					->join('compaganie cp', 'cp.idcompagnie = w.idcompagnie', 'left');
-				$this->db->select("w.id_warehouse as id, w.no_warehouse as reference, cp.compagnie as transporteur, w.ladate as date_doc, w.cree_par_nom, w.cree_entreprise, w.cree_ville, w.cree_le, w.modif_par_nom, w.modif_le", FALSE);
+				$this->db->select("w.id_warehouse as id, w.no_warehouse as reference, cp.compagnie as transporteur, w.ladate as date_doc, w.cree_par_nom, w.cree_entreprise, w.cree_ville, w.cree_localisation, w.cree_le, w.modif_par_nom, w.modif_le", FALSE);
 				if ($comp > 0) { $this->db->where('w.idcompagnie', $comp); }
 				if ($date1 !== '' && $date2 !== '') { $this->db->where('DATE(w.cree_le) >=', sigco_date($date1))->where('DATE(w.cree_le) <=', sigco_date($date2)); }
 				$this->db->order_by('w.cree_le IS NULL, w.cree_le DESC, w.id_warehouse DESC', '', FALSE);
@@ -1020,7 +1050,7 @@
 				$this->db->from('awbl a')
 					->join('manifeste m', 'm.id_manifeste = a.id_manifeste', 'left')
 					->join('compaganie cp', 'cp.idcompagnie = m.idcompagnie', 'left');
-				$this->db->select("a.id_awbl as id, a.awb_number as reference, cp.compagnie as transporteur, a.date_flight as date_doc, a.cree_par_nom, a.cree_entreprise, a.cree_ville, a.cree_le, a.modif_par_nom, a.modif_le", FALSE);
+				$this->db->select("a.id_awbl as id, a.awb_number as reference, cp.compagnie as transporteur, a.date_flight as date_doc, a.cree_par_nom, a.cree_entreprise, a.cree_ville, a.cree_localisation, a.cree_le, a.modif_par_nom, a.modif_le", FALSE);
 				if ($comp > 0) { $this->db->where('m.idcompagnie', $comp); }
 				if ($date1 !== '' && $date2 !== '') { $this->db->where('DATE(a.cree_le) >=', sigco_date($date1))->where('DATE(a.cree_le) <=', sigco_date($date2)); }
 				$this->db->order_by('a.cree_le IS NULL, a.cree_le DESC, a.id_awbl DESC', '', FALSE);

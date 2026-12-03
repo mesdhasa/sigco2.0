@@ -37,29 +37,49 @@ if(isset($_SESSION['sesnumber'])){
 						</div>
 						<?php } ?>
 
+						<?php // Filtres (Bloc 03) : comme Details de caisse (periode + transporteur), plus type et n° AWB.
+						$f = (isset($filtre) && is_array($filtre)) ? $filtre : array();
+						$f_val = function ($k) use ($f) { return isset($f[$k]) ? (string) $f[$k] : ''; };
+						?>
+						<div class="row">
+							<div class="col-lg-12">
+							<?php echo form_open('facture/recherche','class="form-inline" style="margin-bottom:10px"');?>
+								<div class="form-group">
+									<label for="noawbl"><strong>AWB No.</strong></label>
+									<input autocomplete="off" type="text" name="noawbl" id="noawbl" class="form-control input-sm" placeholder="Numero d'AWB" value="<?php echo e($f_val('awb')); ?>" style="width:150px" />
+								</div>
+								<div class="form-group">
+									<label for="datecustum"><strong>Date du</strong></label>
+									<input autocomplete="off" type="text" class="form-control input-sm" id="datecustum" placeholder="jj/mm/aaaa" name="date1" value="<?php echo e($f_val('date1')); ?>" style="width:110px" />
+								</div>
+								<div class="form-group">
+									<label for="datecustum2"><strong>au</strong></label>
+									<input autocomplete="off" type="text" class="form-control input-sm" id="datecustum2" placeholder="jj/mm/aaaa" name="date2" value="<?php echo e($f_val('date2')); ?>" style="width:110px" />
+								</div>
+								<div class="form-group">
+									<select class="form-control input-sm" name="compagnie">
+										<option value="">---- Tous les transporteurs ----</option>
+										<?php foreach((isset($compagnie) ? $compagnie : array()) as $row){ ?>
+										<option value="<?php echo (int) $row->idcompagnie?>"<?php echo ((string)(int)$row->idcompagnie === $f_val('compagnie')) ? ' selected' : ''; ?>><?php echo e(strtoupper($row->compagnie))?></option>
+										<?php } ?>
+									</select>
+								</div>
+								<div class="form-group">
+									<select class="form-control input-sm" name="type">
+										<option value="">---- Import et Export ----</option>
+										<option value="import"<?php echo $f_val('type') === 'import' ? ' selected' : ''; ?>>Import</option>
+										<option value="export"<?php echo $f_val('type') === 'export' ? ' selected' : ''; ?>>Export</option>
+									</select>
+								</div>
+								<button class="btn btn-sm btn-primary" type="submit">
+									<i class="ace-icon fa fa-search"></i>
+									Recherche
+								</button>
+							<?php echo form_close();?>
+							</div>
+						</div>
 						<div class="row">
 							   <div class="col-lg-7">
-							<div class="col-lg-6 col-lg-push-5">
-							<?php echo form_open('facture/recherche','class="form-inline"');?>
-
-								<div class="input-group">
-								  <input autocomplete="off" type="text" name="noawbl" id="noawbl" size="20%" class="form-control" placeholder="" value="" required />
-								  <span class="input-group-btn">
-									<button class="btn btn-sm btn-primary" type="submit">
-													   <i class="ace-icon fa fa-search"></i>
-													Recherche
-													</button>
-
-								  </span>
-								</div>
-
-									<?php echo form_close();?>
-
-														  </br>
-
-
-
-								</div>
 								<div class="col-lg-6 col-lg-push-5">
                   <?php echo form_open('facture/add_awb_export','class="form-inline"');?>
 
@@ -104,6 +124,7 @@ if(isset($_SESSION['sesnumber'])){
 													<th class="center">AWB No.</th>
 													<th class="center">Qty</th>
 													<th class="center">Consignee</th>
+													<th class="center">Transporteur</th>
 													<th class="center">Package</th>
 													<th class="center">Weight (KGS)</th>
 													<th class="center">Freight</th>
@@ -127,6 +148,7 @@ if(isset($_SESSION['sesnumber'])){
 															<td class="center"><?php 	echo $row->indice;?><?php 	echo $row->awbl;?></td>
 															<td class="center"><?php 	echo $row->qty;?></td>
 															<td class="left"><?php 		echo $row->consignee;?></td>
+															<td class="left"><?php echo isset($row->compagnie) ? e($row->compagnie) : '';?></td>
 															<td class="left"><?php 		echo $row->package;?></td>
 															<td class="center"><?php 	echo $row->weight;?></td>
 															<td class="center"><?php 	echo $row->freight;?></td>
@@ -162,6 +184,7 @@ if(isset($_SESSION['sesnumber'])){
 															<td class="center"><?php 	echo $row->indice;?><?php 	echo $row->awbl;?></td>
 															<td class="center"><?php 	echo $row->qty;?></td>
 															<td class="left"><?php 		echo $row->consignee;?></td>
+															<td class="left"><?php echo isset($row->compagnie) ? e($row->compagnie) : '';?></td>
 															<td class="left"><?php 		echo $row->package;?></td>
 															<td class="center"><?php 	echo $row->weight;?></td>
 															<td class="center"><?php 	echo $row->freight;?></td>
@@ -200,6 +223,7 @@ if(isset($_SESSION['sesnumber'])){
 															<td class="center"><?php 	echo $row->indice;?><?php 	echo $row->awbl;?></td>
 															<td class="center"><?php 	echo $row->qty;?></td>
 															<td class="left"><?php 		echo $row->consignee;?></td>
+															<td class="left"><?php echo isset($row->compagnie) ? e($row->compagnie) : '';?></td>
 															<td class="left"><?php 		echo $row->package;?></td>
 															<td class="center"><?php 	echo $row->weight;?></td>
 															<td class="center"><?php 	echo $row->freight;?></td>
@@ -235,6 +259,7 @@ if(isset($_SESSION['sesnumber'])){
 															<td class="center"><?php 	echo $row->indice;?><?php 	echo $row->awbl;?></td>
 															<td class="center"><?php 	echo $row->qty;?></td>
 															<td class="left"><?php 		echo $row->consignee;?></td>
+															<td class="left"><?php echo isset($row->compagnie) ? e($row->compagnie) : '';?></td>
 															<td class="left"><?php 		echo $row->package;?></td>
 															<td class="center"><?php 	echo $row->weight;?></td>
 															<td class="center"><?php 	echo $row->freight;?></td>
@@ -272,6 +297,7 @@ if(isset($_SESSION['sesnumber'])){
 															<td class="center"><?php 	echo $row->indice;?><?php 	echo $row->awbl;?></td>
 															<td class="center"><?php 	echo $row->qty;?></td>
 															<td class="left"><?php 		echo $row->consignee;?></td>
+															<td class="left"><?php echo isset($row->compagnie) ? e($row->compagnie) : '';?></td>
 															<td class="left"><?php 		echo $row->package;?></td>
 															<td class="center"><?php 	echo $row->weight;?></td>
 															<td class="center"><?php 	echo $row->freight;?></td>
@@ -310,6 +336,7 @@ if(isset($_SESSION['sesnumber'])){
 																	<td class="center"><?php 	echo $row->indice;?><?php 	echo $row->awbl;?></td>
 																	<td class="center"><?php 	echo $row->qty;?></td>
 																	<td class="left"><?php 		echo $row->consignee;?></td>
+															<td class="left"><?php echo isset($row->compagnie) ? e($row->compagnie) : '';?></td>
 																	<td class="left"><?php 		echo $row->package;?></td>
 																	<td class="center"><?php 	echo $row->weight;?></td>
 																	<td class="center"><?php 	echo $row->freight;?></td>
@@ -346,6 +373,7 @@ if(isset($_SESSION['sesnumber'])){
 																<td class="center"><?php 	echo $row->indice;?><?php 	echo $row->awbl;?></td>
 																<td class="center"><?php 	echo $row->qty;?></td>
 																<td class="left"><?php 		echo $row->consignee;?></td>
+															<td class="left"><?php echo isset($row->compagnie) ? e($row->compagnie) : '';?></td>
 																<td class="left"><?php 		echo $row->package;?></td>
 																<td class="center"><?php 	echo $row->weight;?></td>
 																<td class="center"><?php 	echo $row->freight;?></td>
@@ -385,6 +413,7 @@ if(isset($_SESSION['sesnumber'])){
 															<td class="center"><?php 	echo $row->indice;?><?php 	echo $row->awbl;?></td>
 															<td class="center"><?php 	echo $row->qty;?></td>
 															<td class="left"><?php 		echo $row->consignee;?></td>
+															<td class="left"><?php echo isset($row->compagnie) ? e($row->compagnie) : '';?></td>
 															<td class="left"><?php 		echo $row->package;?></td>
 															<td class="center"><?php 	echo $row->weight;?></td>
 															<td class="center"><?php 	echo $row->freight;?></td>

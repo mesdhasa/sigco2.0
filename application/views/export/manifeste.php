@@ -72,20 +72,29 @@ CARGO MANIFEST
                         <?php } ?>
                         </select>
                         <?php if(isset($_SESSION['droit']['a40']) and $_SESSION['droit']['a40']=="1"){?>
-                        <a href="<?php echo base_url()?>points-de-chargement" class="btn btn-xs btn-link"><i class="fa fa-plus"></i> Gerer les villes de depart</a>
+                        <a href="<?php echo base_url()?>points-de-chargement" class="btn btn-xs btn-link"><i class="fa fa-cog"></i> G&eacute;rer les Points of Loading</a>
                         <?php }?>
                       </div>
                     </div>
                 <div class="form-group">
                       <label class="control-label col-sm-3" for="country_loading"><strong>Country Loading:</strong></label>
                       <div class="col-sm-9">
-                        <input type="text" class="form-control" id="country_loading" placeholder="HTPAP" name="country_loading" value="HTPAP" disabled>
+                        <?php // Calcule : HT + code du Point of Loading (majuscules, sans espace) ; recalcule cote serveur. ?>
+                        <input type="text" class="form-control" id="country_loading" placeholder="HTPAP" value="HTPAP" readonly>
                       </div>
                     </div>
                 	<div class="form-group">
                       <label class="control-label col-sm-3" for="country_unloading"><strong>Country Unloading:</strong></label>
                       <div class="col-sm-9">
-                        <input type="text" class="form-control" id="country_unloading" placeholder="Country Unloading" name="country_unloading" value="">
+                        <select class="form-control" id="country_unloading" name="country_unloading" required>
+                        <option value="">---- Country Unloading ----</option>
+                        <?php foreach((isset($pays_dechargement) ? $pays_dechargement : array()) as $pd){ ?>
+                        <option value="<?php echo e($pd->code)?>"><?php echo e($pd->code.' - '.$pd->nom)?></option>
+                        <?php } ?>
+                        </select>
+                        <?php if(isset($_SESSION['droit']['a40']) and $_SESSION['droit']['a40']=="1"){?>
+                        <a href="<?php echo base_url()?>country-of-unloading" class="btn btn-xs btn-link"><i class="fa fa-cog"></i> G&eacute;rer les Country of Unloading</a>
+                        <?php }?>
                       </div>
                     </div>
                     <div class="form-group">
@@ -107,15 +116,25 @@ CARGO MANIFEST
 
 		</div><!-- /.page-content -->
 		<script>
-		$(function()
+		// jQuery est charge en bas de page (pied.php) : demarrage apres chargement du document.
+		document.addEventListener('DOMContentLoaded', function()
 		{
-			$('#btn_manifeste').on('click',function()
+			$('#btn_manifeste').on('click',function(e)
 		 {
-
+			 var f = document.getElementById('fr_manifeste');
+			 if (f && f.checkValidity && !f.checkValidity()) { e.preventDefault(); f.reportValidity(); return false; }
 			 $(this).html('Please wait ...').attr('disabled','disabled');
 			 $('#fr_manifeste').submit();
 
 		 });
+
+			// Country of Loading = HT + code du Point of Loading, en majuscules sans espace (ex. PAP -> HTPAP).
+			function sigcoCountryLoading() {
+				var code = String($('#point_of_loading').val() || '').replace(/\s+/g, '').toUpperCase();
+				$('#country_loading').val(code ? 'HT' + code : '');
+			}
+			$('#point_of_loading').on('change', sigcoCountryLoading);
+			sigcoCountryLoading();
 
 
 		});

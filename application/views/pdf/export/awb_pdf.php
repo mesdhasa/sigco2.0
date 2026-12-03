@@ -83,14 +83,34 @@ $consignee  = $name."<br>".$adresse."<br>".$ville."<br>".$email."<br>".$telephon
 
 $carriers_agent  = $name."<br>".$adresse."<br>".$ville;
 
-/* Createur de l'AWB (Bloc 03 - tracabilite sur le document imprime) */
-$cree_nom     = isset($data->cree_par_nom) ? trim((string) $data->cree_par_nom) : '';
-$cree_date    = (isset($data->cree_le) && $data->cree_le) ? date('d/m/Y', strtotime($data->cree_le)) : '';
-$cree_station = trim((isset($data->cree_entreprise) ? (string) $data->cree_entreprise : '').' '.(isset($data->cree_ville) ? (string) $data->cree_ville : ''));
-$createur_awb = '';
-if ($cree_nom !== '') { $createur_awb = htmlspecialchars($cree_nom, ENT_QUOTES, 'UTF-8'); }
-if ($cree_date !== '') { $createur_awb .= ($createur_awb !== '' ? ' - ' : '').$cree_date; }
-if ($cree_station !== '') { $createur_awb .= '<br>'.htmlspecialchars($cree_station, ENT_QUOTES, 'UTF-8'); }
+/* Bloc 03 - Zone "Executed on (date) / at (place) / Signature of Issuing Carrier or its Agent" :
+ * - date  = date de creation de l'AWB ;
+ * - place = localisation de l'utilisateur qui l'a cree (saisie dans sa fiche utilisateur) ;
+ * - signature = nom de cet utilisateur.
+ * AWB anterieur a la tracabilite (aucun createur enregistre) : utilisateur qui imprime, date du jour.
+ * Localisation absente sur l'AWB : localisation actuelle du compte createur, puis sa ville. */
+$exec_id   = isset($data->cree_par_id) ? trim((string) $data->cree_par_id) : '';
+$exec_nom  = isset($data->cree_par_nom) ? trim((string) $data->cree_par_nom) : '';
+$exec_lieu = isset($data->cree_localisation) ? trim((string) $data->cree_localisation) : '';
+$exec_date = (isset($data->cree_le) && $data->cree_le) ? date('d/m/Y', strtotime($data->cree_le)) : '';
+if ($exec_nom === '')
+{
+	$exec_id   = isset($_SESSION['account']['id']) ? (string) $_SESSION['account']['id'] : '';
+	$exec_nom  = trim((isset($_SESSION['account']['nom']) ? $_SESSION['account']['nom'] : '').' '.(isset($_SESSION['account']['prenom']) ? $_SESSION['account']['prenom'] : ''));
+	$exec_date = (new DateTime('now', new DateTimeZone('America/Port-au-Prince')))->format('d/m/Y');
+}
+if ($exec_lieu === '' && $exec_id !== '')
+{
+	$lieu_compte = sigco_compte_lieu($exec_id);
+	$exec_lieu = $lieu_compte['localisation'] !== '' ? $lieu_compte['localisation'] : $lieu_compte['ville'];
+}
+if ($exec_lieu === '' && isset($data->cree_ville))
+{
+	$exec_lieu = trim((string) $data->cree_ville);
+}
+$exec_date = htmlspecialchars($exec_date, ENT_QUOTES, 'UTF-8');
+$exec_lieu = htmlspecialchars(mb_strtoupper($exec_lieu, 'UTF-8'), ENT_QUOTES, 'UTF-8');
+$exec_nom  = htmlspecialchars(mb_strtoupper($exec_nom, 'UTF-8'), ENT_QUOTES, 'UTF-8');
 
 /*------------------------*/
 $awbl1=$data->awb_number;
@@ -733,14 +753,27 @@ font-size:13px;
 text-align: right;
 }
 
-.cree_par_awb{
+/* Ligne \"Executed on (date) / at (place) / Signature of Issuing Carrier or its Agent\" */
+.exec_date, .exec_lieu, .exec_signature{
   position: absolute;
-  top: 958px;
-  left: 470px;
-  width: 265px;
-  font-size: 7pt;
+  font-size: 9px;
   text-align: center;
   color: #000;
+}
+.exec_date{
+  top: 939px;
+  left: 311px;
+  width: 125px;
+}
+.exec_lieu{
+  top: 931px;
+  left: 438px;
+  width: 150px;
+}
+.exec_signature{
+  top: 939px;
+  left: 591px;
+  width: 140px;
 }
 
 </style>";
@@ -791,9 +824,9 @@ $content = "
   ".$carriers_agent."
   </div>
 
-  <div class=\"cree_par_awb\">
-  ".$createur_awb."
-  </div>
+  <div class=\"exec_date\">".$exec_date."</div>
+  <div class=\"exec_lieu\">".$exec_lieu."</div>
+  <div class=\"exec_signature\">".$exec_nom."</div>
 
   <div class=\"account_information\">
   ".$account_information."

@@ -16,7 +16,7 @@ $content = "
 <style>
 table {
 border-collapse: collapse;
-font-size:12px;
+font-size:10px; /* 17 colonnes : doit tenir dans la largeur Legal paysage */
 }
 
 table {
@@ -62,6 +62,7 @@ font-size: 15px;
 }
 .width10{
 	width: 140px;}
+.consignee{ width: 34mm; }
 </style>
 <page backtop=\"5mm\" backbottom=\"5mm\" backleft=\"10mm\" backright=\"2mm\" footer=\"page\">
 <span class='span1'>MESDHASA</span><br/>
@@ -71,21 +72,21 @@ font-size: 15px;
 <thead>
 <tr>
 <th align='center'></th>
-<th align='center'>Date Arrival</th>
+<th align='center'>Date<br>Arrival</th>
 <th align='center'>Airbill N0</th>
 <th align='center'>Origin</th>
-<th align='center'>Date notication</th>
-<th align='center'>Consignee</th>
-<th align='center'>Weight (Kg)</th>
-<th align='center'>Weight (Lb)</th>
-<th align='center'>Storage Rate</th>
+<th align='center'>Date<br>notification</th>
+<th align='center' class='consignee'>Consignee</th>
+<th align='center'>Weight<br>(Kg)</th>
+<th align='center'>Weight<br>(Lb)</th>
+<th align='center'>Storage<br>Rate</th>
 <th align='center'>Code</th>
-<th align='center'>Paid Date</th>
-<th align='center'>Total Days</th>
-<th align='center'>Due Days</th>
-<th align='center'>Amt Due</th>
-<th align='center'>Amt Fac</th>
-<th align='center'>Amt Paid</th>
+<th align='center'>Paid<br>Date</th>
+<th align='center'>Total<br>Days</th>
+<th align='center'>Due<br>Days</th>
+<th align='center'>Amt<br>Due</th>
+<th align='center'>Amt<br>Fac</th>
+<th align='center'>Amt<br>Paid</th>
 <th align='center'>Currency</th>
 </tr>
 </thead>

@@ -71,6 +71,10 @@ $route['audit'] = 'audit/index';
 // Bloc 03
 $route['points-de-chargement'] 		= 'export/export/points_chargement';
 $route['ajouter-point-chargement'] 	= 'export/export/ajouter_point_chargement';
+$route['modifier-point-chargement'] 	= 'export/export/modifier_point_chargement';
+$route['country-of-unloading'] 		= 'export/export/pays_dechargement';
+$route['ajouter-country-unloading'] 	= 'export/export/ajouter_pays_dechargement';
+$route['modifier-country-unloading'] 	= 'export/export/modifier_pays_dechargement';
 $route['archives-awb'] 				= 'export/export/archives_awb';
 $route['detail-archive-awb/(:num)'] = 'export/export/detail_archive_awb/$1';
 $route['archiver-awb'] 				= 'export/export/archiver_awb';

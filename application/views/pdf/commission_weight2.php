@@ -29,25 +29,13 @@ font-size: 25px;
 font-weight: bold;
 font-style: italic;
 }
-.width9{
-   width: 100px;}
-
-.width90{
-width: 90px;}
-
-}
-.width10{
-width: 100px;}
-
-}
-.width101{
-width: 70px;}
-
-}
-.width102{
-width: 180px;}
-
-}
+/* Largeurs en mm : le tableau doit tenir dans la page Letter portrait (Dest et REMARKS passent a la ligne) */
+.width9{ width: 100px; }
+.width90{ width: 90px; }
+.width10{ width: 24mm; }
+.width101{ width: 17mm; }
+.width_dest{ width: 34mm; }
+.width102{ width: 38mm; }
 .padding1{
   padding-left: 190px;
 }
@@ -77,7 +65,7 @@ font-size: 15px;
 <th  align='center'></th>
 <th align='center' class='width10'>Date</th>
 <th align='center' class='width10'>AWB #</th>
-<th align='center' class='width101'>Dest</th>
+<th align='center' class='width_dest'>Dest</th>
 <th align='center' class='width101'>Wt/Ch</th>
 <th align='center' class='width101'>".$this->uri->segment(5)."%</th>
 <th align='center' class='width102'>REMARKS</th>

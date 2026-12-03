@@ -669,7 +669,7 @@ if ($rs->gross_weight > round($totalvolum)){
 
           <input type="hidden" name="entered_by" id="entered_by" value="<?php echo $_SESSION['account']['prenom']." ".$_SESSION['account']['nom']?>" />
           <?php // Tracabilite (Bloc 03) : createur / dernier modificateur de cet AWB
-          if (!empty($data->cree_par_nom) || !empty($data->modif_par_nom)) { ?>
+          if (sigco_voir_tracabilite() && (!empty($data->cree_par_nom) || !empty($data->modif_par_nom))) { ?>
           <div class="alert alert-info" style="padding:6px 10px;margin:6px 0;font-size:12px">
             <?php if (!empty($data->cree_par_nom)) { ?>
             <i class="fa fa-user"></i> Cr&eacute;&eacute; par <strong><?php echo e($data->cree_par_nom); ?></strong>

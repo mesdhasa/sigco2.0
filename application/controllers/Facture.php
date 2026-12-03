@@ -70,6 +70,8 @@ $data['act']		='f';
 $data['y']			='rech';
 // Sans recherche, get_awblFacture('') renvoyait les 51 000 AWBL (non affiches par la vue)
 $data['lessegments']= 	($val === '') ? array() : $this->Parser->get_awblFacture($val);
+$data['compagnie']	= $this->Parser->get_compagnie();
+$data['filtre']		= is_array($this->session->userdata('sigco_filtre_facturation')) ? $this->session->userdata('sigco_filtre_facturation') : array();
 $this->session->client = "";
 $data['data']= 	0;
 // $data['data']=$this->page->loadpage('getData2','Parser','facture/index',0,'getDataCount');
@@ -86,25 +88,45 @@ public function recherche()
 if($_SESSION['account']['code'] == ""){
 redirect('login');
 }
-$val = "";
-if(isset($_POST['noawbl'])){
-$this->session->set_userdata('sesnumber', $_POST['noawbl']);
+// Filtres (Bloc 03, comme Details de caisse) : numero d'AWB, periode, transporteur, type.
+// Gardes en session pour que les liens de pages (GET) refassent la meme recherche.
+if($this->input->method() === 'post'){
+$filtre = array(
+	'awb'       => trim((string) $this->input->post('noawbl')),
+	'date1'     => trim((string) $this->input->post('date1')),
+	'date2'     => trim((string) $this->input->post('date2')),
+	'compagnie' => (string) sigco_id($this->input->post('compagnie')),
+	'type'      => sigco_type_awbl($this->input->post('type')),
+);
+if($filtre['awb'] === '' && $filtre['date1'] === '' && $filtre['date2'] === '' && $filtre['compagnie'] === '0' && $filtre['type'] === ''){
+$this->session->set_flashdata('sms2', 'Saisissez un numero d\'AWB ou au moins un filtre (dates, transporteur, type).');
+redirect('facture');
 }
-if($this->session->userdata('sesnumber') != ""){
-$val = $this->session->userdata('sesnumber');
+$this->session->set_userdata('sesnumber', $filtre['awb']);
+$this->session->set_userdata('sigco_filtre_facturation', $filtre);
+}
+$filtre = $this->session->userdata('sigco_filtre_facturation');
+if( ! is_array($filtre)){
+$filtre = array('awb' => (string) $this->session->userdata('sesnumber'), 'date1' => '', 'date2' => '', 'compagnie' => '0', 'type' => '');
+}
+// Les dates sont saisies en jj/mm/aaaa (datepicker) : converties pour le modele.
+$filtre_sql = $filtre;
+foreach(array('date1', 'date2') as $k){
+$filtre_sql[$k] = preg_match('#^(\d{2})/(\d{2})/(\d{4})$#', (string) $filtre[$k], $m) ? $m[3].'-'.$m[2].'-'.$m[1] : '';
 }
 
 $data['act']		='f';
 $data['y']			='rech';
+$data['filtre']		= $filtre;
+$data['compagnie']	= $this->Parser->get_compagnie();
 // lessegments n'est pas utilise par la vue facturation : inutile de charger des milliers d'AWBL
 $data['lessegments']= 	array();
 $this->session->client = "";
 // Pagination serveur (100 lignes par defaut, choix 200/500/1000) : la recherche renvoyait
-// toutes les lignes (ex. "1" -> 84 000 lignes, 100 Mo). La valeur cherchee est gardee en
-// session pour que les liens de pages (GET) refassent la meme recherche.
-$pagination = sigco_pagination($this->Parser->compter_recherche_facturation($val));
+// toutes les lignes (ex. "1" -> 84 000 lignes, 100 Mo).
+$pagination = sigco_pagination($this->Parser->compter_recherche_facturation($filtre_sql));
 $data['data'] = array(
-	'data'       => $this->Parser->recherche_facturation_page($val, $pagination['par_page'], $pagination['offset']),
+	'data'       => $this->Parser->recherche_facturation_page($filtre_sql, $pagination['par_page'], $pagination['offset']),
 	'page'       => $pagination['page'],
 	'pagination' => $pagination['liens'],
 	'sigco'      => $pagination,
@@ -1091,6 +1113,7 @@ $this->load->library('Pdf');
 $date1 =	$this->uri->segment(3);
 $date2 =	$this->uri->segment(4);
 $custum =	$this->uri->segment(5); // filtre transporteur (Bloc 03), 0 = tous
+$data['compagnie']	= 	$this->Parser->get_compagnie();
 $data['lessegments']= 	$this->Parser->recherche_informatics_fees($date1,$date2,$custum);
 $this->load->view('pdf/informatics_fees_pdf',$data);
 }

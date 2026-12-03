@@ -106,6 +106,7 @@ class Utilisateur extends MY_Controller {
 				'prenompers' => $this->input->post('prenom'),
 				'salutation'=> $this->input->post('salutation'),
 				'tel2'=> $this->input->post('telephone2'),
+				'localisation' => $this->_localisation(),
 			);
 		$this->Parser_utilisateur->ajouter($data);
 		$this->auth->journaliser('utilisateur_cree', $id, array('uadmin' => $data['uadmin'], 'groupe' => $groupe));
@@ -152,6 +153,7 @@ class Utilisateur extends MY_Controller {
 				'remarque' => $this->input->post('information'),
 				'salutation'=> $this->input->post('salutation'),
 				'tel2'=> $this->input->post('telephone2'),
+				'localisation' => $this->_localisation(),
 			);
 		$this->Parser_utilisateur->set_a_utilisateur($utilisateur_code,$data);
 
@@ -211,6 +213,13 @@ class Utilisateur extends MY_Controller {
 	 * Groupe existant dans groupe_user. Le groupe "super administrateur" 001A
 	 * (tous les droits, sans ligne en base) n'est attribuable que par un membre de 001A.
 	 */
+	/** Localisation saisie (Bloc 03) : imprimee dans la case "at (place)" de l'AWB. */
+	private function _localisation()
+	{
+		$valeur = trim(preg_replace('/\s+/', ' ', (string) $this->input->post('localisation')));
+		return $valeur === '' ? NULL : mb_substr(mb_strtoupper($valeur, 'UTF-8'), 0, 150, 'UTF-8');
+	}
+
 	private function _groupe_attribuable($groupe)
 	{
 		if ($groupe === Auth::GROUPE_SUPER_ADMIN)

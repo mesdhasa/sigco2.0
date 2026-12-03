@@ -33,7 +33,7 @@ $a = $archive;
 			<tr><th>Agent</th><td><?php echo e($a->name_agent); ?></td></tr>
 			<tr><th>Vol / Date</th><td><?php echo e($a->flight).' &ndash; '.e($a->date_flight); ?></td></tr>
 			<tr><th>Destination</th><td><?php echo e($a->destination); ?></td></tr>
-			<tr><th>Cr&eacute;&eacute; par</th><td><?php echo e($a->cree_par_nom); ?> <?php echo $a->cree_le ? '('.e(sigco_date($a->cree_le)).')' : ''; ?> <?php echo ($a->cree_entreprise||$a->cree_ville)?' &ndash; '.e(trim($a->cree_entreprise.' '.$a->cree_ville)):''; ?></td></tr>
+			<?php if (sigco_voir_tracabilite()) { ?><tr><th>Cr&eacute;&eacute; par</th><td><?php echo e($a->cree_par_nom); ?> <?php echo $a->cree_le ? '('.e(sigco_date($a->cree_le)).')' : ''; ?> <?php echo ($a->cree_entreprise||$a->cree_ville)?' &ndash; '.e(trim($a->cree_entreprise.' '.$a->cree_ville)):''; ?></td></tr><?php } ?>
 			<tr class="warning"><th>Archiv&eacute; le</th><td><?php echo e(sigco_date($a->archive_le)); ?></td></tr>
 			<tr class="warning"><th>Archiv&eacute; par</th><td><?php echo e($a->archive_par_nom); ?></td></tr>
 			<tr class="warning"><th>Motif</th><td><?php echo e($a->motif); ?></td></tr>

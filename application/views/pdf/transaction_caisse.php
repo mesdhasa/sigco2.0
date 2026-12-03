@@ -75,7 +75,7 @@ $content .= "<tr  class=\"color\" >
 <td align='center'>".$rs->montant_hc1."</td>
 <td align='center'>".$rs->montant_hc."</td>
 <td align='center'>".$rs->description."</td>
-<td align='center'>".$rs->banque."&nbsp;".$rs->banque2."&nbsp;".$rs->nom_compte."&nbsp;".$rs->nom_compte2."&nbsp;".$rs->no_chque."&nbsp;".$rs->digit."&nbsp;&nbsp;".$rs->consignee."</td>
+<td align='center' style='width:120mm'>".$rs->banque." ".$rs->banque2." ".$rs->nom_compte." ".$rs->nom_compte2." ".$rs->no_chque." ".$rs->digit." ".$rs->consignee."</td>
 </tr>";
 }
 $b=0;
@@ -90,7 +90,7 @@ foreach($rapport_ex as $rs){$i++;
     <td align='center'>".$rs->montant_hc1."</td>
     <td align='center'>".$rs->montant_hc."</td>
     <td align='center'>".$rs->description."</td>
-    <td align='center'>".$rs->banque."&nbsp;".$rs->banque2."&nbsp;".$rs->nom_compte."&nbsp;".$rs->nom_compte2."&nbsp;".$rs->no_chque."&nbsp;".$rs->digit."&nbsp;&nbsp;".$rs->consignee."</td>
+    <td align='center' style='width:120mm'>".$rs->banque." ".$rs->banque2." ".$rs->nom_compte." ".$rs->nom_compte2." ".$rs->no_chque." ".$rs->digit." ".$rs->consignee."</td>
     </tr>";
   
 
@@ -108,7 +108,7 @@ $content .= "<tr  class=\"color\" >
 <td align='center'>".$rs->montant_hc1."</td>
 <td align='center'>".$rs->montant_hc."</td>
 <td align='center'>".$rs->description."</td>
-<td align='center'>".$rs->banque."&nbsp;".$rs->banque2."&nbsp;".$rs->nom_compte."&nbsp;".$rs->nom_compte2."&nbsp;".$rs->no_chque."&nbsp;".$rs->digit."&nbsp;&nbsp;".$rs->consignee."</td>
+<td align='center' style='width:120mm'>".$rs->banque." ".$rs->banque2." ".$rs->nom_compte." ".$rs->nom_compte2." ".$rs->no_chque." ".$rs->digit." ".$rs->consignee."</td>
 </tr>";
 }
 $w=count($rapport)+count($rapport_mes)+count($rapport_ex);
