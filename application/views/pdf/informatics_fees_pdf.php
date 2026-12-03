@@ -59,6 +59,7 @@ font-size: 15px;
 <page backtop=\"5mm\" backbottom=\"5mm\" backleft=\"10mm\" backright=\"2mm\" footer=\"page\">
 <span class='span1'>MESDHASA</span><br/>
 <span class='span2'>Informatics fees  </span><br/>
+<span class='span2'>".sigco_libelle_transporteur(isset($compagnie) ? $compagnie : array(), $this->uri->segment(5))."</span><br/>
 <span  class='span2'><p>".dateVersChainetext($this->uri->segment(3))." au ".dateVersChainetext($this->uri->segment(4))."<br/><br/> </p></span>
 <table>
 <thead>

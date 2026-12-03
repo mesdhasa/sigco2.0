@@ -21,6 +21,20 @@ if ( ! class_exists('HTML2PDF', FALSE))
 	{
 		public function __construct($orientation = 'P', $format = 'A4', $lang = 'fr', $unicode = TRUE, $encoding = 'UTF-8', $margins = array(5, 5, 5, 8), $pdfa = FALSE)
 		{
+			// TCPDF 6 ne reconnait les formats nommes qu'en majuscules ('LETTER', 'LEGAL') :
+			// 'Letter' / 'Legal' (ecrits ainsi dans les vues) retombaient sur A4, ce qui coupait
+			// les colonnes des rapports en Legal paysage et decalait l'AWB imprime sur son fond.
+			if (is_string($format))
+			{
+				$format = strtoupper($format);
+			}
+			// Les vues demandent ISO-8859-15 (unicode = false), heritage de html2pdf 4 et de la base
+			// latin1. La base et les vues sont en UTF-8 depuis la migration utf8mb4 (Bloc 02) et
+			// html2pdf 5 n'analyse que de l'UTF-8 : en ISO, les accents sortaient en "Ã©" (et un
+			// texte converti en ISO disparaissait). On force donc UTF-8 ; TCPDF convertit lui-meme
+			// pour les polices standard (courier, helvetica...).
+			$unicode  = TRUE;
+			$encoding = 'UTF-8';
 			parent::__construct($orientation, $format, $lang, $unicode, $encoding, $margins, $pdfa);
 			// Les images (logos, codes-barres) sont chargees depuis le site lui-meme :
 			// html2pdf 5 refuse par defaut toute URL distante, on n'autorise que l'hote de l'application.

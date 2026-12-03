@@ -494,8 +494,8 @@ class Parser extends CI_Model
 		// Parametres valides (AUDIT-001)
 		$date1 = sigco_date($date1); $date2 = sigco_date($date2);
 		// ONLY_FULL_GROUP_BY (MySQL 8/9) : "*" remplace par les colonnes explicites en ANY_VALUE(), resultat identique
-		$this->db->select(sigco_colonnes_any_value(array('tbl_facture', 'tbl_client', 'buil', 'segment', 'compaganie'), array('nofacture', 'date'))
-			.', sum(apayer), sum(payer), sum(rabais), (sum(apayer) - sum(payer)-sum(rabais)) as balance, tbl_facture.nofacture, ANY_VALUE(tbl_facture.date) AS `date`', FALSE);
+		$this->db->select(sigco_sql_groupe(sigco_colonnes_any_value(array('tbl_facture', 'tbl_client', 'buil', 'segment', 'compaganie'), array('nofacture', 'date'))
+			.', sum(apayer), sum(payer), sum(rabais), (sum(apayer) - sum(payer)-sum(rabais)) as balance, tbl_facture.nofacture, ANY_VALUE(tbl_facture.date) AS `date`'), FALSE);
 		// $this->db->from('tbl_facture');
 		$this->db->join('tbl_client', 'tbl_client.codeclient = tbl_facture.codeclient', 'inner');
 		$this->db->join('buil', 'buil.awbl = tbl_facture.awbl', 'inner');
@@ -592,7 +592,7 @@ class Parser extends CI_Model
 	{
 		// Parametres valides (AUDIT-001)
 		$date1 = sigco_date($date1); $date2 = sigco_date($date2); $comp = sigco_id($compagnie);
-		$sql = "SELECT hc.awb, nr.num,mn.date as Date_of_arrival,mn.flight as Voyage_number,hc.monnaie,hc.description, hc.montant_hc, cp.compagnie
+		$sql = "SELECT hc.awb, nr.num,mn.date as Date_of_arrival,mn.flight as Voyage_number,hc.monnaie,hc.description, hc.montant_hc, cp.compagnie, cp.idcompagnie
 					 FROM norapport as nr
 					 INNER JOIN historique_caisse as hc ON (hc.norapport = nr.num)
 					 INNER JOIN awbl as b ON (b.awb_number=hc.awb)
@@ -649,7 +649,7 @@ class Parser extends CI_Model
 					 INNER JOIN norapport as nr ON (nr.num=hc.norapport )
 					 INNER JOIN buil as b ON (b.awbl=hc.awb)
 					 where nr.daterapport BETWEEN ? AND ? and b.shot = 0 and (hc.description='Freight' or hc.description='Other charges due carrier' or hc.description='Weight charge ') GROUP BY hc.awb, hc.monnaie";
-		$query = $this->db->query($sql, array($date1, $date2));
+		$query = $this->db->query(sigco_sql_groupe($sql), array($date1, $date2));
 		return $query->result();
 	}
 	public function recherche_import_fees2($date1, $date2, $currency, $compagnie = '')
@@ -684,7 +684,7 @@ class Parser extends CI_Model
 	{
 		// Parametres valides (AUDIT-001)
 		$date1 = sigco_date($date1); $date2 = sigco_date($date2); $compagnie = sigco_id($compagnie);
-		$sql = "SELECT hc.awb, nr.num,mn.date as Date_of_arrival,mn.flight as Voyage_number,hc.monnaie,hc.description, hc.montant_hc, cp.compagnie
+		$sql = "SELECT hc.awb, nr.num,mn.date as Date_of_arrival,mn.flight as Voyage_number,hc.monnaie,hc.description, hc.montant_hc, cp.compagnie, cp.idcompagnie
 					 FROM norapport as nr
 					 INNER JOIN historique_caisse as hc ON (hc.norapport = nr.num)
 					 INNER JOIN awbl as b ON (b.awb_number=hc.awb)
@@ -728,7 +728,7 @@ class Parser extends CI_Model
 					 INNER JOIN buil as b ON (b.segmentid=sg.id)
 					 INNER JOIN compaganie as cp ON (cp.idcompagnie = sg.idcompagnie)
 					 where sg.Date_of_arrival BETWEEN ? AND ? and b.shot = 0 and b.typeawbl=? GROUP BY sg.id";
-		$query = $this->db->query($sql, array($date1, $date2, $type));
+		$query = $this->db->query(sigco_sql_groupe($sql), array($date1, $date2, $type));
 		return $query->result();
 	}
 	public function recherche_statistics_weight_export($date1, $date2, $type)
@@ -740,14 +740,14 @@ class Parser extends CI_Model
 					 INNER JOIN awbl as b ON (b.id_manifeste=mf.idcompagnie)
 					 INNER JOIN compaganie as cp ON (cp.idcompagnie = mf.idcompagnie)
 					 where mf.date BETWEEN ? AND ? and mf.vol_fermer = 1 and mf.type_manifeste=? GROUP BY mf.id_manifeste";
-		$query = $this->db->query($sql, array($date1, $date2, $type));
+		$query = $this->db->query(sigco_sql_groupe($sql), array($date1, $date2, $type));
 		return $query->result();
 	}
 	public function recherche_due_agent2($date1, $date2, $currency, $comp)
 	{
 		// Parametres valides (AUDIT-001)
 		$date1 = sigco_date($date1); $date2 = sigco_date($date2); $currency = sigco_devise($currency); $comp = sigco_id($comp);
-		$sql = "SELECT hc.awb, nr.num,mn.date as Date_of_arrival,mn.flight as Voyage_number,hc.monnaie,hc.description, hc.montant_hc, cp.compagnie
+		$sql = "SELECT hc.awb, nr.num,mn.date as Date_of_arrival,mn.flight as Voyage_number,hc.monnaie,hc.description, hc.montant_hc, cp.compagnie, cp.idcompagnie
 					 FROM norapport as nr
 					 INNER JOIN historique_caisse as hc ON (hc.norapport = nr.num)
 					 INNER JOIN awbl as b ON (b.awb_number=hc.awb)
@@ -791,7 +791,7 @@ class Parser extends CI_Model
 					 INNER JOIN historique_caisse as hc ON (hc.awb = b.awbl)
 					 INNER JOIN compaganie as cp ON (cp.idcompagnie = sg.idcompagnie)
 					 where hc.date_hc BETWEEN ? AND ? and b.shot = 0 and b.collect= 1 and b.typeawbl=? and hc.description='Freight' GROUP BY b.awbl ORDER BY b.awbl";
-		$query = $this->db->query($sql, array($date1, $date2, $type));
+		$query = $this->db->query(sigco_sql_groupe($sql), array($date1, $date2, $type));
 		return $query->result();
 	}
 	public function recherche_weekly2($date1, $date2, $type)
@@ -802,7 +802,7 @@ class Parser extends CI_Model
 					 FROM buil as b
 					 INNER JOIN tbl_facture as fr ON (fr.awbl = b.awbl)
 					 where b.datecreated BETWEEN ? AND ? and b.shot = 0 and b.prepaid= 1 and b.typeawbl=? and (fr.description LIKE'%due carrier%' or fr.description LIKE '%Weight charge%') GROUP BY b.awbl  ORDER BY b.awbl ";
-		$query = $this->db->query($sql, array($date1, $date2, $type));
+		$query = $this->db->query(sigco_sql_groupe($sql), array($date1, $date2, $type));
 		return $query->result();
 	}
 	public function recherche_commission_weight1($date1, $date2, $type)
@@ -814,7 +814,7 @@ class Parser extends CI_Model
 					 INNER JOIN segment as sg ON (sg.id = b.segmentid)
 					 INNER JOIN compaganie as cp ON (cp.idcompagnie = sg.idcompagnie)
 					 where sg.Date_of_arrival BETWEEN ? AND ? and b.shot = 0  and b.typeawbl=? GROUP BY b.awbl ORDER BY b.awbl, `Date_of_arrival` ";
-		$query = $this->db->query($sql, array($date1, $date2, $type));
+		$query = $this->db->query(sigco_sql_groupe($sql), array($date1, $date2, $type));
 		return $query->result();
 	}
 	public function recherche_commission_weight2($date1, $date2)
@@ -838,7 +838,7 @@ class Parser extends CI_Model
 			GROUP BY awbl.awb_number
 			ORDER BY awbl.awb_number ASC";
 
-		$query = $this->db->query($sql, array($date1, $date2));
+		$query = $this->db->query(sigco_sql_groupe($sql), array($date1, $date2));
 		return $query->result();
 	}
 	public function recherche_commission_fees1($date1, $date2, $type)
@@ -1025,8 +1025,8 @@ class Parser extends CI_Model
 		}
 		$this->db->where_in('tbl_facture.nofacture', $numeros);
 		// ONLY_FULL_GROUP_BY (MySQL 8/9) : "*" remplace par les colonnes explicites en ANY_VALUE(), resultat identique
-		$this->db->select(sigco_colonnes_any_value(array('tbl_facture', 'tbl_client', 'buil', 'segment', 'compaganie'), array('nofacture', 'date'))
-			.', sum(apayer), sum(payer), sum(rabais), (sum(apayer) - sum(payer)-sum(rabais)) as balance, tbl_facture.nofacture, ANY_VALUE(tbl_facture.date) AS `date`', FALSE);
+		$this->db->select(sigco_sql_groupe(sigco_colonnes_any_value(array('tbl_facture', 'tbl_client', 'buil', 'segment', 'compaganie'), array('nofacture', 'date'))
+			.', sum(apayer), sum(payer), sum(rabais), (sum(apayer) - sum(payer)-sum(rabais)) as balance, tbl_facture.nofacture, ANY_VALUE(tbl_facture.date) AS `date`'), FALSE);
 		$this->db->from('tbl_facture');
 		$this->db->join('tbl_client', 'tbl_client.codeclient = tbl_facture.codeclient', 'inner');
 		$this->db->join('buil', 'buil.awbl = tbl_facture.awbl', 'inner');
@@ -1290,8 +1290,8 @@ class Parser extends CI_Model
 	{
 
 		// ONLY_FULL_GROUP_BY (MySQL 8/9) : "*" remplace par les colonnes explicites en ANY_VALUE(), resultat identique
-		$this->db->select(sigco_colonnes_any_value(array('tbl_facture', 'tbl_client', 'buil'), array('nofacture', 'date'))
-			.', sum(apayer), sum(payer), sum(rabais), (sum(apayer) - sum(payer)-sum(rabais)) as balance, tbl_facture.nofacture, ANY_VALUE(tbl_facture.date) AS `date`', FALSE);
+		$this->db->select(sigco_sql_groupe(sigco_colonnes_any_value(array('tbl_facture', 'tbl_client', 'buil'), array('nofacture', 'date'))
+			.', sum(apayer), sum(payer), sum(rabais), (sum(apayer) - sum(payer)-sum(rabais)) as balance, tbl_facture.nofacture, ANY_VALUE(tbl_facture.date) AS `date`'), FALSE);
 		$this->db->join('tbl_client', 'tbl_client.codeclient = tbl_facture.codeclient', 'inner');
 		$this->db->join('buil', 'buil.awbl = tbl_facture.awbl', 'inner');
 		// $this->db->join('segment', 'segment.id=buil.segmentid','inner');
@@ -1662,8 +1662,8 @@ class Parser extends CI_Model
 	public function get_factures()
 	{
 		// ONLY_FULL_GROUP_BY (MySQL 8/9) : "*" remplace par les colonnes explicites en ANY_VALUE(), resultat identique
-		$this->db->select(sigco_colonnes_any_value(array('tbl_facture', 'tbl_client', 'buil', 'segment', 'compaganie'), array('nofacture', 'date'))
-			.', sum(apayer), sum(payer), sum(rabais), (sum(apayer) - sum(payer)-sum(rabais)) as balance, tbl_facture.nofacture, ANY_VALUE(tbl_facture.date) AS `date`', FALSE);
+		$this->db->select(sigco_sql_groupe(sigco_colonnes_any_value(array('tbl_facture', 'tbl_client', 'buil', 'segment', 'compaganie'), array('nofacture', 'date'))
+			.', sum(apayer), sum(payer), sum(rabais), (sum(apayer) - sum(payer)-sum(rabais)) as balance, tbl_facture.nofacture, ANY_VALUE(tbl_facture.date) AS `date`'), FALSE);
 		$this->db->from('tbl_facture');
 		$this->db->join('tbl_client', 'tbl_client.codeclient = tbl_facture.codeclient', 'inner');
 		$this->db->join('buil', 'buil.awbl = tbl_facture.awbl', 'inner');
@@ -1928,16 +1928,55 @@ class Parser extends CI_Model
 		return '%'.$st.'%';
 	}
 
-	public function compter_recherche_facturation($st)
+	/**
+	 * Filtres de la page Facturation (Bloc 03, meme principe que Details de caisse) :
+	 * $filtre = array('awb' => texte, 'date1' => aaaa-mm-jj, 'date2' => aaaa-mm-jj,
+	 *                 'compagnie' => id, 'type' => import|export|MESDHASA2)
+	 * Un simple texte est accepte (ancien appel : recherche par numero d'AWB).
+	 * Transporteur : celui du vol (segment) ; a defaut, pour un export, celui du manifeste.
+	 * Retourne array(sql FROM/WHERE, parametres lies).
+	 */
+	private function _where_recherche_facturation($filtre)
 	{
-		$sql = "SELECT COUNT(*) AS n FROM buil WHERE (awbl LIKE ?)";
-		return (int) $this->db->query($sql, array($this->_filtre_recherche_facturation($st)))->row()->n;
+		if ( ! is_array($filtre))
+		{
+			$filtre = array('awb' => $filtre);
+		}
+		$sql = " FROM buil b
+				LEFT JOIN segment sg ON (sg.id = b.segmentid)
+				LEFT JOIN awbl a ON (b.typeawbl = 'export' AND a.awb_number = b.awbl)
+				LEFT JOIN manifeste mn ON (mn.id_manifeste = a.id_manifeste)
+				LEFT JOIN compaganie cp ON (cp.idcompagnie = COALESCE(NULLIF(sg.idcompagnie, 0), mn.idcompagnie))
+				WHERE (b.awbl LIKE ?)";
+		$bind = array($this->_filtre_recherche_facturation(isset($filtre['awb']) ? trim((string) $filtre['awb']) : ''));
+
+		// Date de saisie de l'AWB (buil.datecreated) ; une date invalide est ignoree.
+		$date1 = ! empty($filtre['date1']) ? substr(sigco_date($filtre['date1']), 0, 10) : '0000-00-00';
+		$date2 = ! empty($filtre['date2']) ? substr(sigco_date($filtre['date2']), 0, 10) : '0000-00-00';
+		if ($date1 !== '0000-00-00') { $sql .= " AND b.datecreated >= ?"; $bind[] = $date1.' 00:00:00'; }
+		if ($date2 !== '0000-00-00') { $sql .= " AND b.datecreated <= ?"; $bind[] = $date2.' 23:59:59'; }
+
+		$comp = isset($filtre['compagnie']) ? sigco_id($filtre['compagnie']) : 0;
+		if ($comp > 0) { $sql .= " AND cp.idcompagnie = ?"; $bind[] = $comp; }
+
+		$type = isset($filtre['type']) ? (string) $filtre['type'] : '';
+		if (in_array($type, array('import', 'export', 'MESDHASA2'), TRUE)) { $sql .= " AND b.typeawbl = ?"; $bind[] = $type; }
+
+		return array($sql, $bind);
 	}
 
-	public function recherche_facturation_page($st, $limit, $offset)
+	public function compter_recherche_facturation($filtre)
 	{
-		$sql = "SELECT awbl,indice,notify_code,notify_name,notify_adress,qty,qtytotal,package,weight,consignee,freight,weight_charge,currency,datecreated,datenotification,status,segmentid,prepaid,collect,nocharge,remarque,datelivre,livrepar,recupar,nif,nolivraison,shot,void,typeawbl FROM buil  WHERE (awbl LIKE?) ORDER BY  awbl ASC, id ASC LIMIT " . (int) $offset . ", " . (int) $limit;
-		return $this->db->query($sql, array($this->_filtre_recherche_facturation($st)))->result();
+		list($where, $bind) = $this->_where_recherche_facturation($filtre);
+		return (int) $this->db->query("SELECT COUNT(*) AS n".$where, $bind)->row()->n;
+	}
+
+	public function recherche_facturation_page($filtre, $limit, $offset)
+	{
+		list($where, $bind) = $this->_where_recherche_facturation($filtre);
+		$sql = "SELECT b.awbl,b.indice,b.notify_code,b.notify_name,b.notify_adress,b.qty,b.qtytotal,b.package,b.weight,b.consignee,b.freight,b.weight_charge,b.currency,b.datecreated,b.datenotification,b.status,b.segmentid,b.prepaid,b.collect,b.nocharge,b.remarque,b.datelivre,b.livrepar,b.recupar,b.nif,b.nolivraison,b.shot,b.void,b.typeawbl, cp.compagnie"
+			.$where." ORDER BY b.awbl ASC, b.id ASC LIMIT " . (int) $offset . ", " . (int) $limit;
+		return $this->db->query($sql, $bind)->result();
 	}
 
 	public function getData($limit, $start, $st = NULL)

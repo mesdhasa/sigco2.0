@@ -62,7 +62,7 @@ $types = array('awb'=>'AWB (Export)', 'manifeste'=>'Manifestes', 'warehouse'=>'W
 		<tbody>
 		<?php $r = (isset($sigco_pag) && is_array($sigco_pag)) ? $sigco_pag['offset'] : 0;
 		foreach((isset($lignes) ? $lignes : array()) as $l){ $r++;
-			$station = trim((string)$l->cree_entreprise.' '.(string)$l->cree_ville); ?>
+			$station = trim((string)$l->cree_entreprise.' '.(trim((string)$l->cree_localisation) !== '' ? (string)$l->cree_localisation : (string)$l->cree_ville)); ?>
 			<tr>
 				<td><?php echo $r; ?></td>
 				<td><strong><?php echo e($l->reference); ?></strong></td>

@@ -21,22 +21,23 @@ require_once('tete.php'); ?>
 			<div class="form-group">
 			<label class="control-label col-sm-4 col-lg-pull-0" for="date1"><strong>Date du:</strong></label>
 			 <div class="col-sm-3">
-					<input autocomplete="off" type="text" class="form-control" id="datecustum" placeholder="Date " name="date1" value="<?php echo $_POST['date1']; ?>" />
+					<input autocomplete="off" type="text" class="form-control" id="datecustum" placeholder="Date " name="date1" value="<?php echo e(isset($_POST['date1']) ? $_POST['date1'] : ''); ?>" />
 			 </div>
 			</div>
 			<div class="form-group">
 			<label class="control-label col-sm-2 col-lg-pull-0" for="date2"><strong>au:</strong></label>
 			<div class="col-sm-3">
-				 <input autocomplete="off" type="text" class="form-control" id="datecustum2" placeholder="Date " name="date2" value="<?php echo $_POST['date2']; ?>" />
+				 <input autocomplete="off" type="text" class="form-control" id="datecustum2" placeholder="Date " name="date2" value="<?php echo e(isset($_POST['date2']) ? $_POST['date2'] : ''); ?>" />
 			</div>
 			</div>
 				<div class="input-group">
 					<!-- <input autocomplete="off" type="text" name="custum" id="custum" size="20%" class="form-control" placeholder="No de vol" value=""/> -->
 					<span class="input-group-btn">
-						< <select class="form-control" name="type" required>
+						<?php $type_choisi = isset($_POST['type']) ? (string) $_POST['type'] : ''; ?>
+						<select class="form-control" name="type" required>
 						<option value="">---- Type ----</option>
-						<option value="import">Inbound</option>
-						<option value="export">Outbound</option>
+						<option value="import"<?php echo $type_choisi==='import'?' selected':''?>>Inbound</option>
+						<option value="export"<?php echo $type_choisi==='export'?' selected':''?>>Outbound</option>
 						</select>
 					<button class="btn btn-sm btn-primary" type="submit">
 										 <i class="ace-icon fa fa-search"></i>
@@ -69,7 +70,7 @@ require_once('tete.php'); ?>
       </tr>
     </thead>
     <tbody>
-			<?php  $_POST['type']=""; if ($_POST['type']=='import') {?>
+			<?php if ($type_choisi==='import') { // Import : colonnes du segment ; Export : colonnes du manifeste ?>
 				<?php $t=0;foreach($lessegments as $row){$t++;?>
 				      <tr>
 				        <td><?php echo $t;?></td>

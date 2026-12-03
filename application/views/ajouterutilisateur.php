@@ -57,6 +57,11 @@ require_once("tete.php");
 			<label for="telephone2">T&eacute;l&eacute;phone (2):</label>
 			<input type="text" class="form-control" id="telephone2" placeholder="T&eacute;l&eacute;phone 2" name="telephone2">
 		</div>
+	<div class="form-group">
+			<label for="localisation">Localisation:</label>
+			<input type="text" class="form-control" id="localisation" placeholder="Localisation (lieu de travail)" name="localisation" maxlength="150">
+			<small class="text-muted">Imprim&eacute;e dans la case &laquo; at (place) &raquo; des AWB cr&eacute;&eacute;s par cet utilisateur (ex. A&Eacute;ROPORT TOUSSAINT LOUVERTURE, PORT-AU-PRINCE).</small>
+		</div>
 		<div class="form-group">
 				<label for="salutation">Groupe: (*)</label>
 				<select name="groupe" id="groupe" class="form-control" required>

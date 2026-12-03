@@ -60,6 +60,10 @@ class Export extends MY_Controller {
 		// Bloc 03
 		'points_chargement' => 'a40',
 		'ajouter_point_chargement' => 'a40',
+		'modifier_point_chargement' => 'a40',
+		'pays_dechargement' => 'a40',
+		'ajouter_pays_dechargement' => 'a40',
+		'modifier_pays_dechargement' => 'a40',
 		'archives_awb' => 'a41',
 		'detail_archive_awb' => 'a41',
 		'archiver_awb' => 'a41',
@@ -67,7 +71,7 @@ class Export extends MY_Controller {
 
 	protected $post_requis = array(
 		'ajouter_reservation', 'ajouter_warehouse', 'modifier_ajouter_warehouse', 'edit_warehouse', 'add_manifeste', 'edit_manifeste', 'edit_reservation', 'ajax_prepaidcollect', 'supprimer_manifeste', 'delete_warehouse_colis', 'supprimer_reservation', 'supprimer_warehouse', 'add_awb_manifest', 'fermer_vol', 'ouvrir_vol', 'remove_awb_manifest', 'ajouter_pcs', 'addawbl_export', 'void_awb', 'add_other_charges', 'delete_other_charges', 'deleteAwb',
-		'ajouter_point_chargement', 'archiver_awb',
+		'ajouter_point_chargement', 'modifier_point_chargement', 'ajouter_pays_dechargement', 'modifier_pays_dechargement', 'archiver_awb',
 	);
 
 
@@ -418,9 +422,20 @@ $data['act']		='e';
 $data['y']			='ajouter';
 $data['page'] = 'export/manifeste';
 $data['compagnie']	= 	$this->Parser_export->get_compagnie();
-$data['points']		=	$this->Parser_export->get_points_of_loading();
+$data['points']		=	$this->Parser_export->referentiel_tous('loading', TRUE);
+$data['pays_dechargement']	=	$this->Parser_export->referentiel_tous('unloading', TRUE);
 $this->load->view('template', $data);
 }
+
+/**
+ * Country of Loading (Bloc 03) : "HT" + code du Point of Loading, en majuscules sans espace.
+ * Ex. point PAP -> HTPAP. La meme regle est appliquee en direct dans le formulaire (JS).
+ */
+private function _country_loading($code_point)
+{
+return 'HT'.strtoupper(preg_replace('/\s+/', '', (string) $code_point));
+}
+
 public function add_manifeste()
 {
 if($_SESSION['account']['code'] == ""){
@@ -431,19 +446,26 @@ $compagnie	=	$this->input->post('compagnie');
 if(empty($_POST['compagnie'])){
 $this->session->set_flashdata('sms_add_manifeste2','erreur insertion,choisissez une compagnie ');
 redirect('creer-un-manifeste');
-}else {
-// Point of Loading (Bloc 03) : valeur choisie, validee contre la table de reference.
-$point = $this->Parser_export->point_actif($this->input->post('point_of_loading'));
-$nom_point = $point ? $point->nom : 'PORT-AU-PRINCE';
+}
+// Point of Loading et Country of Unloading (Bloc 03) : valeurs validees contre leurs tables de reference.
+$point = $this->Parser_export->referentiel_actif('loading', $this->input->post('point_of_loading'));
+if( ! $point){
+$point = $this->Parser_export->referentiel_actif('loading', 'PAP'); // valeur historique par defaut
+}
+$destination = $this->Parser_export->referentiel_actif('unloading', $this->input->post('country_unloading'));
+if( ! $destination){
+$this->session->set_flashdata('sms_add_manifeste2','Choisissez un Country of Unloading dans la liste.');
+redirect('creer-un-manifeste');
+}
 $data = array(
 
 'idcompagnie'	=> 	$compagnie,
 'air_craft' 		=> $_POST['air_craft'],
 'flight' 		=> $_POST['flight'],
 'date' 			=> chaineversdate($_POST['dateflt']),
-'country_loading' 			=> "HTPAP",
-'point_of_loading'		=> $nom_point,
-'country_unloading' 			=> strtoupper($_POST['country_unloading']),
+'country_loading' 			=> $point ? $this->_country_loading($point->code) : 'HTPAP',
+'point_of_loading'		=> $point ? $point->nom : 'PORT-AU-PRINCE',
+'country_unloading' 			=> $destination->code,
 'type_manifeste' 			=>'Export',
 );
 $data = array_merge($data, sigco_traceur()); // tracabilite creation
@@ -457,8 +479,6 @@ redirect('manifeste');
 $this->session->set_flashdata('sms_add_manifeste','Veuillez contacter.......');
 redirect('manifeste');
 }
-
-}
 }
 public function edit_manifeste()
 {
@@ -466,18 +486,33 @@ if($_SESSION['account']['code'] == ""){
 redirect('login');
 }
 $id = $_POST['id'];
+$actuel = $this->Parser_export->get_lemanifeste($id);
+$actuel = $actuel ? end($actuel) : NULL;
+if( ! $actuel){
+show_404();
+}
 $compagnie	=	$this->input->post('compagnie');
-$point = $this->Parser_export->point_actif($this->input->post('point_of_loading'));
 $data = array(
 'idcompagnie'	=> 	$compagnie,
 'air_craft' 		=> $_POST['air_craft'],
 'flight' 		=> $_POST['flight'],
 'date' 			=> chaineversdate($_POST['dateflt']),
-'country_loading' 			=> "HTPAP",
-'country_unloading' 			=> strtoupper($_POST['country_unloading']),
-
 );
-if ($point) { $data['point_of_loading'] = $point->nom; }
+// Point of Loading : choix valide => point + Country of Loading recalcule ; sinon inchange.
+$point = $this->Parser_export->referentiel_actif('loading', $this->input->post('point_of_loading'));
+if ($point) {
+$data['point_of_loading'] = $point->nom;
+$data['country_loading']  = $this->_country_loading($point->code);
+}
+// Country of Unloading : choix de la liste, ou ancienne valeur saisie librement (conservee).
+$choix = (string) $this->input->post('country_unloading');
+$destination = $this->Parser_export->referentiel_actif('unloading', $choix);
+if ($destination) {
+$data['country_unloading'] = $destination->code;
+} elseif ($choix !== (string) $actuel->country_unloading) {
+$this->session->set_flashdata('sms_add_manifeste2','Choisissez un Country of Unloading dans la liste.');
+redirect('modifier_un_manifeste/'.(int) $id);
+}
 $data = array_merge($data, sigco_traceur(TRUE)); // tracabilite modification
 
 $this->Parser_export->set_a_manifeste($id,$data);
@@ -603,7 +638,8 @@ $id 	= $this->uri->segment(2);
 $data['act']		='e';
 $data['y']			='recherche';
 $data['compagnie']	= 	$this->Parser_export->get_compagnie();
-$data['points']		=	$this->Parser_export->get_points_of_loading();
+$data['points']		=	$this->Parser_export->referentiel_tous('loading', TRUE);
+$data['pays_dechargement']	=	$this->Parser_export->referentiel_tous('unloading', TRUE);
 $data['lemanifeste'] 	= $this->Parser_export->get_lemanifeste($id);
 $data['page'] = 'export/manifeste_edit';
 $this->load->view('template', $data);
@@ -1415,39 +1451,100 @@ redirect('Airway_Bill');
 // ============================================================
 // Bloc 03 - Points de chargement dynamiques (gestion).
 // ============================================================
-public function points_chargement()
+/**
+ * Parametres d'affichage des deux referentiels du manifeste (meme page generique).
+ * 'loading' = Point of Loading (villes de depart), 'unloading' = Country of Unloading.
+ */
+private function _referentiel_config($type)
 {
-if($_SESSION['account']['code'] == ""){
-redirect('login');
+if($type === 'unloading'){
+return array(
+	'type'    => 'unloading',
+	'titre'   => 'Country of Unloading (destinations)',
+	'libelle' => 'Destination',
+	'aide'    => 'Le code est enregistre tel quel dans le manifeste (ex. USMIA, HTCAP).',
+	'ex_code' => 'Code (ex. USMIA)',
+	'ex_nom'  => 'Ville (ex. MIAMI)',
+	'url'     => 'country-of-unloading',
+	'url_ajouter'  => 'ajouter-country-unloading',
+	'url_modifier' => 'modifier-country-unloading',
+	'y'       => 'unloading',
+);
 }
-$pagination = sigco_pagination($this->Parser_export->compter_points_of_loading());
+return array(
+	'type'    => 'loading',
+	'titre'   => 'Points of Loading (villes de depart)',
+	'libelle' => 'Ville',
+	'aide'    => 'Country of Loading du manifeste = HT + code, en majuscules sans espace (ex. PAP -> HTPAP).',
+	'ex_code' => 'Code (ex. JAC)',
+	'ex_nom'  => 'Ville (ex. JACMEL)',
+	'url'     => 'points-de-chargement',
+	'url_ajouter'  => 'ajouter-point-chargement',
+	'url_modifier' => 'modifier-point-chargement',
+	'y'       => 'points',
+);
+}
+
+/** Code d'un referentiel : majuscules, sans espace, lettres/chiffres/tiret, 10 caracteres max. */
+private function _code_referentiel($valeur)
+{
+$code = strtoupper(preg_replace('/\s+/', '', (string) $valeur));
+return preg_match('/^[A-Z0-9-]{1,10}$/', $code) ? $code : '';
+}
+
+private function _referentiel_liste($type)
+{
+$cfg = $this->_referentiel_config($type);
+$pagination = sigco_pagination($this->Parser_export->referentiel_compter($type));
 $data['sigco_pag']	= $pagination;
-$data['points']		= $this->Parser_export->get_points_of_loading_page($pagination['par_page'], $pagination['offset']);
+$data['lignes']		= $this->Parser_export->referentiel_page($type, $pagination['par_page'], $pagination['offset']);
+$data['cfg']		= $cfg;
 $data['act']		= 'e';
-$data['y']			= 'points';
-$data['page']		= 'export/points_chargement';
+$data['y']			= $cfg['y'];
+$data['page']		= 'export/referentiel_manifeste';
 $this->load->view('template', $data);
 }
 
-public function ajouter_point_chargement()
+private function _referentiel_ajouter($type)
 {
-if($_SESSION['account']['code'] == ""){
-redirect('login');
-}
-$code = strtoupper(trim((string) $this->input->post('code')));
+$cfg  = $this->_referentiel_config($type);
+$code = $this->_code_referentiel($this->input->post('code'));
 $nom  = strtoupper(trim((string) $this->input->post('nom')));
 if($code === '' || $nom === ''){
-$this->session->set_flashdata('sms_point','Le code et la ville sont obligatoires.');
-redirect('points-de-chargement');
+$this->session->set_flashdata('sms_point','Le code (lettres, chiffres ou tiret, 10 caracteres max.) et le nom sont obligatoires.');
+redirect($cfg['url']);
 }
-if($this->Parser_export->point_actif($code)){
-$this->session->set_flashdata('sms_point','Ce code de ville existe deja.');
-redirect('points-de-chargement');
+if($this->Parser_export->referentiel_par_code($type, $code)){
+$this->session->set_flashdata('sms_point','Le code '.$code.' existe deja.');
+redirect($cfg['url']);
 }
-$this->Parser_export->add_point_of_loading(array('code'=>substr($code,0,10),'nom'=>substr($nom,0,100),'statut'=>1));
-$this->session->set_flashdata('sms_point','Ville de depart ajoutee avec succes.');
-redirect('points-de-chargement');
+$this->Parser_export->referentiel_ajouter($type, $code, mb_substr($nom, 0, 100));
+$this->session->set_flashdata('sms_point', $code.' ajoute avec succes.');
+redirect($cfg['url']);
 }
+
+private function _referentiel_modifier($type)
+{
+$cfg = $this->_referentiel_config($type);
+$id  = sigco_id($this->input->post('id'));
+$nom = strtoupper(trim((string) $this->input->post('nom')));
+if($id === 0 || $nom === ''){
+$this->session->set_flashdata('sms_point','Le nom est obligatoire.');
+redirect($cfg['url']);
+}
+$this->Parser_export->referentiel_modifier($type, $id, mb_substr($nom, 0, 100), (string) $this->input->post('statut') === '1');
+$this->session->set_flashdata('sms_point','Modification enregistree.');
+redirect($cfg['url']);
+}
+
+// Point of Loading (droit a40)
+public function points_chargement()			{ $this->_referentiel_liste('loading'); }
+public function ajouter_point_chargement()	{ $this->_referentiel_ajouter('loading'); }
+public function modifier_point_chargement()	{ $this->_referentiel_modifier('loading'); }
+// Country of Unloading (droit a40, meme fonction d'administration)
+public function pays_dechargement()			{ $this->_referentiel_liste('unloading'); }
+public function ajouter_pays_dechargement()	{ $this->_referentiel_ajouter('unloading'); }
+public function modifier_pays_dechargement()	{ $this->_referentiel_modifier('unloading'); }
 
 // ============================================================
 // Bloc 03 - Zone d'archives des numeros d'AWB.

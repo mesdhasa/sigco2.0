@@ -156,6 +156,38 @@ if ( ! function_exists('sigco_count'))
 	}
 }
 
+if ( ! function_exists('sigco_sans_any_value'))
+{
+	/**
+	 * TRUE si le serveur SQL ne connait pas ANY_VALUE() : MariaDB (serveur d'hebergement)
+	 * ou MySQL anterieur a 5.7. ANY_VALUE() n'existe que dans MySQL 5.7+ / 8 / 9.
+	 */
+	function sigco_sans_any_value()
+	{
+		static $absent = NULL;
+		if ($absent === NULL)
+		{
+			$CI =& get_instance();
+			$version = (string) $CI->db->version();
+			$absent = (stripos($version, 'mariadb') !== FALSE) || version_compare($version, '5.7.5', '<');
+		}
+		return $absent;
+	}
+}
+
+if ( ! function_exists('sigco_sql_groupe'))
+{
+	/**
+	 * Rend une requete groupee portable : sur MariaDB, ANY_VALUE(x) devient x (et
+	 * ONLY_FULL_GROUP_BY est retire du mode SQL par MY_Controller), ce qui redonne
+	 * exactement le resultat historique. Sur MySQL 8/9 la requete est inchangee.
+	 */
+	function sigco_sql_groupe($sql)
+	{
+		return sigco_sans_any_value() ? preg_replace('/\bANY_VALUE\(([^()]*)\)/i', '$1', $sql) : $sql;
+	}
+}
+
 if ( ! function_exists('sigco_colonnes_any_value'))
 {
 	/**
@@ -190,7 +222,7 @@ if ( ! function_exists('sigco_colonnes_any_value'))
 		{
 			unset($colonnes[$colonne]);
 		}
-		return implode(', ', $colonnes);
+		return sigco_sql_groupe(implode(', ', $colonnes));
 	}
 }
 
@@ -312,15 +344,16 @@ if ( ! function_exists('sigco_traceur'))
 		}
 		$entreprise = isset($compte['institution']) ? (string) $compte['institution'] : '';
 
-		// Ville du compte (station) : une seule lecture par requete HTTP.
-		static $villes = array();
-		if ($id !== '' && ! array_key_exists($id, $villes))
+		// Ville et localisation du compte (station) : une seule lecture par requete HTTP.
+		// La localisation (saisie a la creation de l'utilisateur) est imprimee dans la case
+		// "at (place)" de l'AWB.
+		static $comptes = array();
+		if ($id !== '' && ! array_key_exists($id, $comptes))
 		{
-			$CI =& get_instance();
-			$ligne = $CI->db->select('ville')->where('identreprise', $id)->limit(1)->get('entreprise')->row();
-			$villes[$id] = $ligne ? (string) $ligne->ville : '';
+			$comptes[$id] = sigco_compte_lieu($id);
 		}
-		$ville = $id !== '' && isset($villes[$id]) ? $villes[$id] : '';
+		$ville        = $id !== '' ? $comptes[$id]['ville'] : '';
+		$localisation = $id !== '' ? $comptes[$id]['localisation'] : '';
 
 		$maintenant = new DateTime('now', new DateTimeZone('America/Port-au-Prince'));
 		$horodatage = $maintenant->format('Y-m-d H:i:s');
@@ -339,7 +372,64 @@ if ( ! function_exists('sigco_traceur'))
 			'cree_par_nom'    => $nom,
 			'cree_entreprise' => $entreprise,
 			'cree_ville'      => $ville,
+			'cree_localisation' => $localisation,
 			'cree_le'         => $horodatage,
 		);
+	}
+}
+
+if ( ! function_exists('sigco_compte_lieu'))
+{
+	/**
+	 * Ville et localisation d'un compte (table entreprise).
+	 * @return array('ville' => string, 'localisation' => string)
+	 */
+	function sigco_compte_lieu($identreprise)
+	{
+		$CI =& get_instance();
+		$ligne = $CI->db->select('ville, localisation')->where('identreprise', (string) $identreprise)->limit(1)->get('entreprise')->row();
+		return array(
+			'ville'        => $ligne ? trim((string) $ligne->ville) : '',
+			'localisation' => $ligne ? trim((string) $ligne->localisation) : '',
+		);
+	}
+}
+
+if ( ! function_exists('sigco_libelle_transporteur'))
+{
+	/**
+	 * Libelle du filtre transporteur pour l'en-tete d'un rapport PDF :
+	 * "Transporteur : AMERIJET" ou "Tous les transporteurs" (0 / vide / inconnu).
+	 *
+	 * @param array      $compagnies  lignes de la table compaganie (idcompagnie, compagnie)
+	 * @param int|string $id          identifiant choisi (segment d'URL)
+	 */
+	function sigco_libelle_transporteur($compagnies, $id)
+	{
+		$id = (int) $id;
+		if ($id > 0)
+		{
+			foreach ((array) $compagnies as $c)
+			{
+				if ((int) $c->idcompagnie === $id)
+				{
+					return 'Transporteur : '.htmlspecialchars(strtoupper(trim((string) $c->compagnie)), ENT_QUOTES, 'UTF-8');
+				}
+			}
+		}
+		return 'Tous les transporteurs';
+	}
+}
+
+if ( ! function_exists('sigco_voir_tracabilite'))
+{
+	/**
+	 * Tracabilite (createur / modificateur / station) visible a l'ecran : administrateurs seulement
+	 * (droit a42, accorde aux groupes Admin et Administrateur ; le compte special 001A a tous les droits).
+	 * Le nom, la localisation et la date imprimes sur l'AWB ne dependent pas de ce droit.
+	 */
+	function sigco_voir_tracabilite()
+	{
+		return isset($_SESSION['droit']['a42']) && (string) $_SESSION['droit']['a42'] === '1';
 	}
 }

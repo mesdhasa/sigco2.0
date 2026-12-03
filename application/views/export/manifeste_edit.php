@@ -24,8 +24,12 @@ CARGO MANIFEST
 
 	<div class="page-content">
 
-
-
+    <?php if($this->session->flashdata('sms_add_manifeste2')){ ?>
+    <div class="alert alert-danger alert-dismissible" role="alert">
+      <button type="button" class="close" data-dismiss="alert" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+      <strong><?php echo e($this->session->flashdata('sms_add_manifeste2'));?></strong>
+    </div>
+    <?php } ?>
 
 	<div class="row">
 							<div class="col-lg-7 col-md-6 col-xs-12">
@@ -71,18 +75,35 @@ CARGO MANIFEST
                         <option value="<?php echo e($pt->code)?>"<?php echo $sel?>><?php echo e($pt->code.' - '.$pt->nom)?></option>
                         <?php } ?>
                         </select>
+                        <?php if(isset($_SESSION['droit']['a40']) and $_SESSION['droit']['a40']=="1"){?>
+                        <a href="<?php echo base_url()?>points-de-chargement" class="btn btn-xs btn-link"><i class="fa fa-cog"></i> G&eacute;rer les Points of Loading</a>
+                        <?php }?>
                       </div>
                     </div>
                 <div class="form-group">
                       <label class="control-label col-sm-3" for="country_loading"><strong>Country Loading:</strong></label>
                       <div class="col-sm-9">
-                        <input type="text" class="form-control" id="country_loading" placeholder="PAP" name="country_loading" value="PAP"disabled>
+                        <?php // Calcule : HT + code du Point of Loading (majuscules, sans espace) ; recalcule cote serveur. ?>
+                        <input type="text" class="form-control" id="country_loading" value="<?php echo e($rs->country_loading)?>" readonly>
                       </div>
                     </div>
                 	<div class="form-group">
                       <label class="control-label col-sm-3" for="country_unloading"><strong>Country Unloading:</strong></label>
                       <div class="col-sm-9">
-                        <input type="text" class="form-control" id="country_unloading" placeholder="Country Unloading" name="country_unloading" value="<?php echo $rs->country_unloading?>">
+                        <?php $cu_actuel = (string) $rs->country_unloading; $cu_trouve = FALSE; ?>
+                        <select class="form-control" id="country_unloading" name="country_unloading" required>
+                        <option value="">---- Country Unloading ----</option>
+                        <?php foreach((isset($pays_dechargement) ? $pays_dechargement : array()) as $pd){
+                            $sel = (strtoupper(trim($cu_actuel)) === strtoupper($pd->code)); $cu_trouve = $cu_trouve || $sel; ?>
+                        <option value="<?php echo e($pd->code)?>"<?php echo $sel ? ' selected' : ''?>><?php echo e($pd->code.' - '.$pd->nom)?></option>
+                        <?php } ?>
+                        <?php if( ! $cu_trouve && trim($cu_actuel) !== ''){ // ancienne saisie libre : conservee telle quelle ?>
+                        <option value="<?php echo e($cu_actuel)?>" selected><?php echo e($cu_actuel)?> (valeur actuelle, hors liste)</option>
+                        <?php } ?>
+                        </select>
+                        <?php if(isset($_SESSION['droit']['a40']) and $_SESSION['droit']['a40']=="1"){?>
+                        <a href="<?php echo base_url()?>country-of-unloading" class="btn btn-xs btn-link"><i class="fa fa-cog"></i> G&eacute;rer les Country of Unloading</a>
+                        <?php }?>
                       </div>
                     </div>
                     <div class="form-group">
@@ -104,8 +125,17 @@ CARGO MANIFEST
 
 		</div><!-- /.page-content -->
 		<script>
-		$(function()
+		// jQuery est charge en bas de page (pied.php) : demarrage apres chargement du document.
+		document.addEventListener('DOMContentLoaded', function()
 		{
+			// Country of Loading = HT + code du Point of Loading, en majuscules sans espace (ex. PAP -> HTPAP).
+			function sigcoCountryLoading() {
+				var code = String($('#point_of_loading').val() || '').replace(/\s+/g, '').toUpperCase();
+				$('#country_loading').val(code ? 'HT' + code : '');
+			}
+			$('#point_of_loading').on('change', sigcoCountryLoading);
+			sigcoCountryLoading();
+
 			$('#btn_fr_manifeste_edit').on('click',function()
 		 {
 
