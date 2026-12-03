@@ -156,6 +156,38 @@ if ( ! function_exists('sigco_count'))
 	}
 }
 
+if ( ! function_exists('sigco_sans_any_value'))
+{
+	/**
+	 * TRUE si le serveur SQL ne connait pas ANY_VALUE() : MariaDB (serveur d'hebergement)
+	 * ou MySQL anterieur a 5.7. ANY_VALUE() n'existe que dans MySQL 5.7+ / 8 / 9.
+	 */
+	function sigco_sans_any_value()
+	{
+		static $absent = NULL;
+		if ($absent === NULL)
+		{
+			$CI =& get_instance();
+			$version = (string) $CI->db->version();
+			$absent = (stripos($version, 'mariadb') !== FALSE) || version_compare($version, '5.7.5', '<');
+		}
+		return $absent;
+	}
+}
+
+if ( ! function_exists('sigco_sql_groupe'))
+{
+	/**
+	 * Rend une requete groupee portable : sur MariaDB, ANY_VALUE(x) devient x (et
+	 * ONLY_FULL_GROUP_BY est retire du mode SQL par MY_Controller), ce qui redonne
+	 * exactement le resultat historique. Sur MySQL 8/9 la requete est inchangee.
+	 */
+	function sigco_sql_groupe($sql)
+	{
+		return sigco_sans_any_value() ? preg_replace('/\bANY_VALUE\(([^()]*)\)/i', '$1', $sql) : $sql;
+	}
+}
+
 if ( ! function_exists('sigco_colonnes_any_value'))
 {
 	/**
@@ -190,7 +222,7 @@ if ( ! function_exists('sigco_colonnes_any_value'))
 		{
 			unset($colonnes[$colonne]);
 		}
-		return implode(', ', $colonnes);
+		return sigco_sql_groupe(implode(', ', $colonnes));
 	}
 }
 

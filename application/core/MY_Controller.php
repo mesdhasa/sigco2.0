@@ -55,7 +55,14 @@ class MY_Controller extends CI_Controller
 		}
 
 		// Mode SQL explicite : meme comportement sur MySQL 8.0, 8.4 et 9.x (voir config.php)
-		$this->db->query('SET SESSION sql_mode = ?', array((string) config_item('sigco_sql_mode')));
+		$mode = (string) config_item('sigco_sql_mode');
+		if (sigco_sans_any_value())
+		{
+			// MariaDB : pas d'ANY_VALUE() (retire des requetes par sigco_sql_groupe()) et son
+			// ONLY_FULL_GROUP_BY ne reconnait pas les dependances fonctionnelles : on le retire.
+			$mode = implode(',', array_diff(array_map('trim', explode(',', $mode)), array('ONLY_FULL_GROUP_BY')));
+		}
+		$this->db->query('SET SESSION sql_mode = ?', array($mode));
 
 		$this->load->library('auth');
 		$this->acces = array_change_key_case($this->acces, CASE_LOWER);

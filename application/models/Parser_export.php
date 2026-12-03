@@ -35,7 +35,7 @@
 				GROUP BY awbl.awb_number
 				ORDER BY awbl.awb_number ASC";
 				
-				$query = $this->db->query($sql, array($id));
+				$query = $this->db->query(sigco_sql_groupe($sql), array($id));
 				return $query->result();
 
 
@@ -894,7 +894,7 @@
 				INNER JOIN warehouse ON (warehouse.no_awbl = awbl.awb_number) 
 				INNER JOIN warehouse_colis ON (warehouse_colis.id_warehouse=warehouse.no_warehouse) 
 				where awbl.awb_number=? ";
-				$query = $this->db->query($sql, array($id));
+				$query = $this->db->query(sigco_sql_groupe($sql), array($id));
 				return $query->result();
 				}
 
