@@ -1,4 +1,4 @@
-				<?php
+<?php
 				require_once APPPATH."/third_party/ctools.php";
 
 				class Parser_export extends CI_Model
@@ -94,16 +94,17 @@
 				return $query->result();
 				}
 
-				public function update_manifest_awbl ($id,$data)
+				public function update_manifest_awbl($id,$data)
 				{
-				$this->db->where('id_manifeste', $id);
-				$this->db->update('manifeste', $data);
-				return $query;
+				return $this->historique->suivre('manifeste', 'id_manifeste', $id, function () use ($id, $data) {
+				return $this->db->where('id_manifeste', $id)->update('manifeste', $data);
+				});
 				}
 				public function set_les_awbl($data)
 				{
-				$query = $this->db->update_batch('awbl', $data, 'id_awbl');
-				return $query;
+				return $this->historique->suivre('awbl', 'id_awbl', array_column($data, 'id_awbl'), function () use ($data) {
+				return $this->db->update_batch('awbl', $data, 'id_awbl');
+				});
 				}
 				public function get_reservation()
 				{
@@ -116,15 +117,11 @@
 				}
 				public function set_prepaidcollect($id,$pp,$cl,$nc)
 				{
-				$data = array(
+				return $this->db->where('no_awbl', $id)->update('reservation', array(
 				'prepaid' 	=> $pp,
 				'collect' 	=> $cl,
 				'nocharge'	=> $nc
-				);
-
-				$this->db->where('no_awbl', $id);
-				$this->db->update('reservation', $data);
-				return $query;
+				));
 				}
 				public function get_compagnie()
 				{
@@ -184,8 +181,9 @@
 				}
 				public function add_manifeste($data)
 				{
-				$query = $this->db->insert('manifeste', $data);
-				return $query;
+				return $this->historique->suivre('manifeste', 'flight', $data['flight'], function () use ($data) {
+				return $this->db->insert('manifeste', $data);
+				});
 				}
 				public function add_reservation($data)
 				{
@@ -195,46 +193,58 @@
 				}
 				public function add_warehouse($data)
 				{
-				$query = $this->db->insert('warehouse', $data);
-				return $query;
+				return $this->historique->suivre('warehouse', 'no_warehouse', $data['no_warehouse'], function () use ($data) {
+				return $this->db->insert('warehouse', $data);
+				});
 				}
 				public function add_awbl($data_awb)
 				{
-				$query = $this->db->insert('awbl', $data_awb);
-				return $query;
+				return $this->historique->suivre('awbl', 'awb_number', $data_awb['awb_number'], function () use ($data_awb) {
+				return $this->db->insert('awbl', $data_awb);
+				});
+				}
+				/** Dernier modificateur du document dont une ligne de detail (colis, frais) vient de changer. */
+				private function _marquer_modification($table, $colonne, $valeur)
+				{
+				$modif = sigco_traceur(TRUE); // avant le where() : sigco_traceur() lit elle-meme la base
+				return $this->db->where($colonne, $valeur)->update($table, $modif);
 				}
 				public function add_warehouse_colis($data)
 				{
-				$query = $this->db->insert('warehouse_colis', $data);
-				return $query;
+				return $this->historique->suivre('warehouse_colis', 'id_warehouse', $data['id_warehouse'], function () use ($data) {
+				$this->_marquer_modification('warehouse', 'no_warehouse', $data['id_warehouse']);
+				return $this->db->insert('warehouse_colis', $data);
+				});
 				}
 				public function add_other_charges($data)
 				{
-				$query = $this->db->insert('tbl_other_charges', $data);
-				return $query;
+				return $this->historique->suivre('tbl_other_charges', 'id_other', $data['id_other'], function () use ($data) {
+				$this->_marquer_modification('awbl', 'awb_number', $data['id_other']);
+				return $this->db->insert('tbl_other_charges', $data);
+				});
 				}
 				public function set_warehouse_colis($data2)
 				{
-				$query = $this->db->insert_batch('warehouse_colis', $data2);
-				return $query;
+				return $this->historique->suivre('warehouse_colis', 'id_warehouse', array_column($data2, 'id_warehouse'), function () use ($data2) {
+				return $this->db->insert_batch('warehouse_colis', $data2);
+				});
 				}
 				public function update_warehouse($id,$data)
 				{
-				$this->db->where('no_warehouse', $id);
-				$this->db->update('warehouse', $data);
-				return $query;
+				return $this->historique->suivre('warehouse', 'no_warehouse', $id, function () use ($id, $data) {
+				return $this->db->where('no_warehouse', $id)->update('warehouse', $data);
+				});
 				}
 				public function update_awbl($id,$data)
 				{
-				$this->db->where('id_awbl', $id);
-				$this->db->update('awbl', $data);
-				return $query;
+				return $this->historique->suivre('awbl', 'id_awbl', $id, function () use ($id, $data) {
+				return $this->db->where('id_awbl', $id)->update('awbl', $data);
+				});
 				}
 				public function update_awbl2($id,$data)
 				{
-				$this->db->where('awbl', $id);
-				$this->db->update('buil', $data);
-				return $query;
+				// copie des donnees de la table awbl (deja suivies dans l'historique) vers buil
+				return $this->db->where('awbl', $id)->update('buil', $data);
 				}
 				// public function update_warehouse_colis($data2)
 				// {
@@ -246,28 +256,24 @@
 				// }
 				public function update_reserv_warehouse($data3,$id)
 				{
-				$this->db->where('no_reservation', $id);
-				$this->db->update('reservation', $data3);
-				return $query;
+				return $this->db->where('no_reservation', $id)->update('reservation', $data3);
 				}
 
 				public function set_a_manifeste($id,$data)
 				{
-				$this->db->where('id_manifeste', $id);
-				$this->db->update('manifeste', $data);
-				return $query;
+				return $this->historique->suivre('manifeste', 'id_manifeste', $id, function () use ($id, $data) {
+				return $this->db->where('id_manifeste', $id)->update('manifeste', $data);
+				});
 				}
 				public function set_a_reservation($id,$data)
 				{
-				$this->db->where('id_reservation', $id);
-				$this->db->update('reservation', $data);
-				return $query;
+				return $this->db->where('id_reservation', $id)->update('reservation', $data);
 				}
 				public function set_warehouse($id,$data)
 				{
-				$this->db->where('id_warehouse', $id);
-				$this->db->update('warehouse', $data);
-				return $query;
+				return $this->historique->suivre('warehouse', 'id_warehouse', $id, function () use ($id, $data) {
+				return $this->db->where('id_warehouse', $id)->update('warehouse', $data);
+				});
 				}
 				public function get_lemanifeste($id)
 				{
@@ -332,10 +338,9 @@
 				}
 				public function delete_manifeste($id)
 				{
-				$this->db->where('id_manifeste', $id);
-				$query = $this->db->delete('manifeste');
-
-				return $query;
+				return $this->historique->suivre('manifeste', 'id_manifeste', $id, function () use ($id) {
+				return $this->db->where('id_manifeste', $id)->delete('manifeste');
+				});
 				}
 				public function delete_reservation($id)
 				{
@@ -346,38 +351,37 @@
 				}
 				public function delete_warehouse_colis($id)
 				{
-				$this->db->where('id_wc', $id);
-				$query = $this->db->delete('warehouse_colis');
-
-				return $query;
+				return $this->historique->suivre('warehouse_colis', 'id_wc', $id, function () use ($id) {
+				$colis = $this->db->where('id_wc', $id)->get('warehouse_colis')->row();
+				if ($colis) { $this->_marquer_modification('warehouse', 'no_warehouse', $colis->id_warehouse); }
+				return $this->db->where('id_wc', $id)->delete('warehouse_colis');
+				});
 				}
 				public function delete_other_charges($id)
 				{
-				$this->db->where('id', $id);
-				$query = $this->db->delete('tbl_other_charges');
-
-				return $query;
+				return $this->historique->suivre('tbl_other_charges', 'id', $id, function () use ($id) {
+				$frais = $this->db->where('id', $id)->get('tbl_other_charges')->row();
+				if ($frais) { $this->_marquer_modification('awbl', 'awb_number', $frais->id_other); }
+				return $this->db->where('id', $id)->delete('tbl_other_charges');
+				});
 				}
 				public function delete_warehouse_colis2($id)
 				{
-				$this->db->where('id_warehouse', $id);
-				$query = $this->db->delete('warehouse_colis');
-
-				return $query;
+				return $this->historique->suivre('warehouse_colis', 'id_warehouse', $id, function () use ($id) {
+				return $this->db->where('id_warehouse', $id)->delete('warehouse_colis');
+				});
 				}
 				public function delete_awbl($id)
 				{
-				$this->db->where('awb_number', $id);
-				$query = $this->db->delete('awbl');
-
-				return $query;
+				return $this->historique->suivre('awbl', 'awb_number', $id, function () use ($id) {
+				return $this->db->where('awb_number', $id)->delete('awbl');
+				});
 				}
 				public function delete_warehouse($id)
 				{
-				$this->db->where('id_warehouse', $id);
-				$query = $this->db->delete('warehouse');
-
-				return $query;
+				return $this->historique->suivre('warehouse', 'id_warehouse', $id, function () use ($id) {
+				return $this->db->where('id_warehouse', $id)->delete('warehouse');
+				});
 				}
 
 				public function verify_awbl($id)
@@ -430,15 +434,7 @@
 				$query = $this->db->get('reservation');
 				return $query->result();
 				}
-				public function recherche_vol($flight)
-				{
-				$this->db->select('');
-				$this->db->join('compaganie', 'compaganie.idcompagnie = manifeste.idcompagnie','inner');
-				$this->db->like('flight', $flight);
-				$this->db->order_by("date", "DESC");
-				$query = $this->db->get('manifeste');
-				return $query->result();
-				}
+				
 				public function recherche_noreservpdf($id)
 				{
 				$this->db->where('no_reservation', $id);
@@ -513,15 +509,16 @@
 				return $query->result();
 				}
 
-				public function recherche_vol_date($date1,$date2)
+				/** Manifestes par periode et / ou numero de vol (voir sigco_periode_recherche()). */
+				public function rechercher_manifestes($periode)
 				{
-				// Parametres valides (AUDIT-001)
-				$date1 = sigco_date($date1); $date2 = sigco_date($date2);
-				$this->db->select('');
 				$this->db->join('compaganie', 'compaganie.idcompagnie = manifeste.idcompagnie','inner');
-				$where = "DATE(date) BETWEEN " . $this->db->escape($date1) . " AND " . $this->db->escape($date2);
-				$query = $this->db->where($where)->get('manifeste');
-				return $query->result();
+				if ($periode['texte'] !== '') { $this->db->like('flight', $periode['texte']); }
+				if ($periode['date1'] !== '')
+				{
+				$this->db->where('manifeste.date >=', $periode['date1'].' 00:00:00')->where('manifeste.date <=', $periode['date2'].' 23:59:59');
+				}
+				return $this->db->order_by('manifeste.date', 'DESC')->order_by('id_manifeste', 'DESC')->get('manifeste')->result();
 				}
 
 				public function verify_warehouse($no_warehouse){
@@ -557,26 +554,29 @@
 
 				public function creation_bill_export($addawbl,$no_warehouse,$compagnie){
 
+				// AWB, warehouse, bill et factures : tout est enregistre, ou rien
+				$this->db->trans_start();
 				// Insert into awbl
 				$data_1=array(
 				'awb_number'	=> $addawbl,
 				'status'		=> '1');
 				$data_1 = array_merge($data_1, sigco_traceur()); // tracabilite creation (Bloc 03)
-				$this->db->insert('awbl', $data_1);
+				$data_1['datecreated'] = $data_1['cree_le']; // date de creation, plus jamais modifiee ensuite
+				$this->add_awbl($data_1);
 
 				// Set Awbl to WareHouse
 				$data_2=array(
 				'no_awbl'		=> $addawbl,
 				'idcompagnie'	=> $compagnie);
 
-				$this->db->where('no_warehouse', $no_warehouse);
-				$this->db->update('warehouse', $data_2);
+				$this->update_warehouse($no_warehouse, array_merge($data_2, sigco_traceur(TRUE)));
 
 				// Insert into buil
 				$data_3=array(
 				'awbl'		=> $addawbl,
 				'segmentid'	=> $compagnie,
-				'typeawbl'	=> 'export');
+				'typeawbl'	=> 'export',
+				'datecreated'	=> $data_1['datecreated']);
 				$this->db->insert('buil', $data_3);
 
 				$datapmt[0]=array(
@@ -658,25 +658,28 @@
 		);
 
 		$query = $this->db->insert_batch('tbl_facture', $datapmt);
-		return $query;
+		$this->db->trans_complete();
+		return $this->db->trans_status() ? $query : FALSE;
 
 				}
 				public function creation_bill_export2($awb_bycomp,$no_warehouse,$compagnie){
 
+					// AWB, warehouse, bill et factures : tout est enregistre, ou rien
+					$this->db->trans_start();
 					// Insert into awbl
 					$data_1=array(
 					'awb_number'	=> $awb_bycomp,
 					'status'		=> '1');
 					$data_1 = array_merge($data_1, sigco_traceur()); // tracabilite creation (Bloc 03)
-					$this->db->insert('awbl', $data_1);
+					$data_1['datecreated'] = $data_1['cree_le']; // date de creation, plus jamais modifiee ensuite
+					$this->add_awbl($data_1);
 	
 					// Set Awbl to WareHouse
 					$data_2=array(
 					'no_awbl'		=> $awb_bycomp,
 					'idcompagnie'	=> $compagnie);
 	
-					$this->db->where('no_warehouse', $no_warehouse);
-					$this->db->update('warehouse', $data_2);
+					$this->update_warehouse($no_warehouse, array_merge($data_2, sigco_traceur(TRUE)));
 	
 						$data_4=array(
 						'date_out'		=> date('Y-m-d H:i:s'),
@@ -692,7 +695,8 @@
 					$data_3=array(
 					'awbl'		=> $awb_bycomp,
 					'segmentid'	=> $compagnie,
-					'typeawbl'	=> 'export');
+					'typeawbl'	=> 'export',
+				'datecreated'	=> $data_1['datecreated']);
 					$this->db->insert('buil', $data_3);
 	
 					$datapmt[0]=array(
@@ -774,7 +778,8 @@
 			);
 	
 			$query = $this->db->insert_batch('tbl_facture', $datapmt);
-			return $query;
+			$this->db->trans_complete();
+			return $this->db->trans_status() ? $query : FALSE;
 	
 					}
 				public function Other_charges_due_agent($id)
@@ -851,19 +856,21 @@
 			
 				public function delete_awb_tblAWBL($id)
 				{
-				$this->db->where('awb_number', $id);
-				$query = $this->db->delete('awbl');
-
-				return $query;
+				return $this->historique->suivre('awbl', 'awb_number', $id, function () use ($id) {
+				return $this->db->where('awb_number', $id)->delete('awbl');
+				});
 				}
 
 				public function delete_awb_tblBuil($id)
 				{
-				$this->db->where('awbl', $id);
-				$this->db->where('typeawbl', 'export');
-				$query = $this->db->delete('buil');
-
-				return $query;
+				// suppression deja notee dans l'historique par delete_awb_tblAWBL
+				return $this->db->where('awbl', $id)->where('typeawbl', 'export')->delete('buil');
+				}
+				/** Date de creation d'origine d'un AWB Export (table buil, jamais reecrite), pour les AWB anterieurs a la tracabilite. */
+				public function get_date_creation_awb($awb)
+				{
+				$ligne = $this->db->select_min('datecreated')->where('awbl', (string) $awb)->where('typeawbl', 'export')->get('buil')->row();
+				return $ligne ? (string) $ligne->datecreated : '';
 				}
 				public function delete_awb_tblfacture($id)
 				{
@@ -875,15 +882,13 @@
 				}
 				public function update_awb_by_compagnie ($id,$data)
 				{
-				$this->db->where('awb', $id);
-				$this->db->update('awb_by_compagnie', $data);
-				return $query;
+				return $this->db->where('awb', $id)->update('awb_by_compagnie', $data);
 				}
-				public function update_awb_warehouse ($id,$data2)
+				public function update_awb_warehouse($id,$data2)
 				{
-				$this->db->where('no_awbl', $id);
-				$this->db->update('warehouse', $data2);
-				return $query;
+				return $this->historique->suivre('warehouse', 'no_awbl', $id, function () use ($id, $data2) {
+				return $this->db->where('no_awbl', $id)->update('warehouse', $data2);
+				});
 				}
 
 				public function get_all_info_tag($id)
@@ -990,7 +995,9 @@
 
 				$this->db->trans_start();
 				$this->db->insert('awbl_archive', $ligne);
-				$this->db->where('id_awbl', (int) $id)->delete('awbl');
+				$this->historique->suivre('awbl', 'id_awbl', (int) $id, function () use ($id) {
+				return $this->db->where('id_awbl', (int) $id)->delete('awbl');
+				});
 				$this->db->trans_complete();
 
 				return $this->db->trans_status();

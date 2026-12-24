@@ -31,6 +31,7 @@ class Utilisateur extends MY_Controller {
 		$data['act']		=	"u";
 		$data['y']			=	"add";
 		$data['lesgroupes']= 	$this->Parser_utilisateur->get_utilisateur_all();
+		$data['points']	=	$this->_points_chargement();
 		$this->load->view('ajouterutilisateur',$data);
 	}
 
@@ -83,7 +84,20 @@ class Utilisateur extends MY_Controller {
 		$groupe = (string) $this->input->post('groupe');
 		if ( ! $this->_groupe_attribuable($groupe))
 		{
-			$this->session->set_flashdata('sms', 'Groupe invalide.');
+			$this->session->set_flashdata('sms2', 'Groupe invalide.');
+			redirect('utilisateur');
+		}
+
+		$localisation = $this->_localisation();
+		if ($localisation === FALSE)
+		{
+			$this->session->set_flashdata('sms2', 'Location : choisissez un Point of Loading de la liste.');
+			redirect('utilisateur');
+		}
+		$uadmin = trim((string) $this->input->post('user'));
+		if ($uadmin === '' OR $this->db->where('uadmin', $uadmin)->count_all_results('entreprise') > 0)
+		{
+			$this->session->set_flashdata('sms2', $uadmin === '' ? 'Le username est obligatoire.' : 'Le username '.$uadmin.' existe deja.');
 			redirect('utilisateur');
 		}
 
@@ -94,11 +108,11 @@ class Utilisateur extends MY_Controller {
 				'identreprise' => $id,
 				'telephones' => $this->input->post('telephone1'),
 				'adresse_email'=> $this->input->post('email'),
-				'uadmin' => $this->input->post('user'),
+				'uadmin' => $uadmin,
 				'mpasse'=> $this->auth->hacher($temporaire),
 				'mdp_a_changer' => 1,
 				'agroupe'=> $groupe,
-				'date_activation'=> $this->input->post('salutation'),
+				'date_activation'=> date('Y-m-d'),
 				'letat' => '1',
 				'account'=> '1',
 				'monnaie'=> 'GDES;USD',
@@ -106,7 +120,7 @@ class Utilisateur extends MY_Controller {
 				'prenompers' => $this->input->post('prenom'),
 				'salutation'=> $this->input->post('salutation'),
 				'tel2'=> $this->input->post('telephone2'),
-				'localisation' => $this->_localisation(),
+				'localisation' => $localisation,
 			);
 		$this->Parser_utilisateur->ajouter($data);
 		$this->auth->journaliser('utilisateur_cree', $id, array('uadmin' => $data['uadmin'], 'groupe' => $groupe));
@@ -139,12 +153,18 @@ class Utilisateur extends MY_Controller {
 			redirect("utilisateur/modifier/u/liste_utilisateur/".rawurlencode($utilisateur_code));
 		}
 
+		$localisation = $this->_localisation((string) $actuel->localisation);
+		if ($localisation === FALSE)
+		{
+			$this->session->set_flashdata('sms2', 'Location : choisissez un Point of Loading de la liste.');
+			redirect("utilisateur/modifier/u/liste_utilisateur/".rawurlencode($utilisateur_code));
+		}
+
 		$data = array(
 				'telephones' => $this->input->post('telephone1'),
 				'adresse_email'=> $this->input->post('email'),
 				'uadmin' => $this->input->post('user'),
 				'agroupe'=> $groupe,
-				'date_activation'=> $this->input->post('salutation'),
 				'letat' =>  $etat,
 				'account'=> '1',
 				'monnaie'=> 'GDES;USD',
@@ -153,7 +173,7 @@ class Utilisateur extends MY_Controller {
 				'remarque' => $this->input->post('information'),
 				'salutation'=> $this->input->post('salutation'),
 				'tel2'=> $this->input->post('telephone2'),
-				'localisation' => $this->_localisation(),
+				'localisation' => $localisation,
 			);
 		$this->Parser_utilisateur->set_a_utilisateur($utilisateur_code,$data);
 
@@ -199,6 +219,11 @@ class Utilisateur extends MY_Controller {
 		$data['y']			=	$this->uri->segment(4);
 		$data['lesgroupes']= 	$this->Parser_utilisateur->get_utilisateur_all();
 		$data['utilisateur']	    = 	$this->Parser_utilisateur->get_utilisateur($this->uri->segment(5));
+		if ( ! $data['utilisateur'])
+		{
+			show_404();
+		}
+		$data['points']	=	$this->_points_chargement();
 		$this->load->view('modutilisateur',$data);
 	}
 
@@ -209,17 +234,42 @@ class Utilisateur extends MY_Controller {
 		$this->load->view('groupe',$data);
 	}
 
+	/** Points of Loading actifs, proposes dans le champ Location. */
+	private function _points_chargement()
+	{
+		$this->load->model('Parser_export');
+		return $this->Parser_export->referentiel_tous('loading', TRUE);
+	}
+
+	/**
+	 * Location (Bloc 03) : nom d'un Point of Loading actif, imprime dans la case "at (place)" de l'AWB.
+	 * @return string|NULL|FALSE  NULL si vide, FALSE si la valeur n'est pas dans la liste
+	 */
+	private function _localisation($actuelle = '')
+	{
+		$valeur = trim((string) $this->input->post('localisation'));
+		if ($valeur === '')
+		{
+			return NULL;
+		}
+		if ($valeur === trim($actuelle))
+		{
+			return $actuelle; // ancienne saisie libre, conservee tant qu'on ne choisit pas autre chose
+		}
+		foreach ($this->_points_chargement() as $point)
+		{
+			if ($point->nom === $valeur)
+			{
+				return $valeur;
+			}
+		}
+		return FALSE;
+	}
+
 	/**
 	 * Groupe existant dans groupe_user. Le groupe "super administrateur" 001A
 	 * (tous les droits, sans ligne en base) n'est attribuable que par un membre de 001A.
 	 */
-	/** Localisation saisie (Bloc 03) : imprimee dans la case "at (place)" de l'AWB. */
-	private function _localisation()
-	{
-		$valeur = trim(preg_replace('/\s+/', ' ', (string) $this->input->post('localisation')));
-		return $valeur === '' ? NULL : mb_substr(mb_strtoupper($valeur, 'UTF-8'), 0, 150, 'UTF-8');
-	}
-
 	private function _groupe_attribuable($groupe)
 	{
 		if ($groupe === Auth::GROUPE_SUPER_ADMIN)

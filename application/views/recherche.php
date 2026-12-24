@@ -29,7 +29,7 @@ if(isset($_SESSION['sesnumber'])){
 
 					<div class="row">
 							<div class="col-lg-4 col-lg-push-4">
-							<?php echo form_open('Recherche/larecherche/recherche','class="form-inline"');?>
+							<?php echo form_open('Recherche/larecherche/recherche','class="form-inline" data-sigco-recharge="vierge"');?>
 
 								<div class="input-group">
 								  <input autocomplete="off" type="text" name="custum" id="custum" size="30%" class="form-control" placeholder="Recherche" value="" required />

@@ -96,26 +96,6 @@ Ajouter
 </div>
 <div class="row">
 <form autocomplete="off"  id="fr_modifier_ajouter_warehouse" action="<?php echo base_url()?>export/export/modifier_ajouter_warehouse" method="POST">
-<!-- <div class="form-group">
-<label class="control-label col-sm-6" for="awblnum"><strong>No AWBL:</strong></label>
-<div class="col-sm-3 col-sm-pull-5">
-<input type="text" class="form-control" id="awblnum" placeholder="AWBL Number" name="awblnum" value="<?php echo $rs->no_awbl;?>" disabled>
-<input type="hidden" id="awblnum" name="awblnum" value="<?php echo $rs->no_awbl;?>" />
-
-</div>
-</div> -->
-<!-- <div class="form-group">
-<label class="control-label col-sm-2 col-sm-pull-5" for="compagnie"><strong>Compagnie</strong></label>
-<div class="col-sm-3 col-sm-pull-5"  style="position: relative;  margin-bottom: -0px; margin-top: -40px; margin-left: 910px;">
-<select class="form-control" name="compagnie">
-<option value="">---- Compagnie ----</option>
-<?php foreach($compagnie as $row){?>
-<option value="<?php echo $row->idcompagnie?>" <?php if($rs->idcompagnie==$row->idcompagnie) echo " selected"?>><?php echo strtoupper($row->compagnie);?></option>
-<?php }?>
-
-</select>
-</div>
-</div> -->
 </br>
 <div class="col-lg-6 col-md-6 col-xs-12">
 

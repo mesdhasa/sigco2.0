@@ -6,10 +6,28 @@
  *    aussi lu par le serveur pour les listes paginees cote serveur).
  * 2. Retour immediat a chaque action : indicateur "Traitement en cours" des le clic.
  * 3. Protection contre le double envoi d'un formulaire (double clic sur "Enregistrer", "Payer"...).
+ * 4. Actualisation de la page (F5) : les champs reviennent a leur valeur d'origine, et une recherche
+ *    (form data-sigco-recharge="vierge") n'est pas relancee. Rien n'est modifie en base.
  */
 (function (window, document, $) {
 	'use strict';
 	if (!$) { return; }
+
+	/* ------------------------------------------------------------ actualisation de la page */
+	// Execute en bas de page, avant les autres scripts : le navigateur vient de remettre dans les champs
+	// ce qui y etait avant F5 ; on revient aux valeurs envoyees par le serveur.
+	var navigation = window.performance && performance.getEntriesByType ? performance.getEntriesByType('navigation')[0] : null;
+	if (navigation && navigation.type === 'reload') {
+		for (var n = 0; n < document.forms.length; n++) { HTMLFormElement.prototype.reset.call(document.forms[n]); }
+	}
+	// Page affichee par une recherche en POST : F5 ouvrira la page vierge au lieu de renvoyer le formulaire.
+	// Une adresse a la place de "vierge" : page a ouvrir (recherche gardee en session pour ses liens de pages).
+	var recherche = document.querySelector('form[data-sigco-recharge]');
+	if (recherche && window.history.replaceState) {
+		window.history.replaceState(window.history.state, '', window.location.href);
+		var vierge = recherche.getAttribute('data-sigco-recharge');
+		if (vierge !== 'vierge' && navigation && navigation.type === 'reload') { window.location.replace(vierge); }
+	}
 
 	var CHOIX = [100, 200, 500, 1000];
 	var SEUIL = CHOIX[0];

@@ -54,6 +54,8 @@ foreach($lespaiements as $pmt){$i++;$total+= (float) $pmt->apayer;}
 
 					<div class="page-content">
 
+<?php $this->load->view('trace_document', array('type_doc' => 'awb_export', 'reference' => $row->awbl)); ?>
+
             <div class="row">
               <div class="col-lg-12 col-md-12 col-xs-12">
               <div class="table-responsive">
@@ -126,11 +128,9 @@ foreach($lespaiements as $pmt){$i++;$total+= (float) $pmt->apayer;}
             </div>
 
 <div class="row">
-  <?php
- foreach ($lespaiements as $pmt) {
- }?>
+  <?php $pmt = $lespaiements ? end($lespaiements) : (object) array('nofacture' => '', 'monnaie_apayer' => ''); ?>
   <div class="col-lg-12 col-md-12 col-xs-12">
-    <h4>Transaction	<?php if(strlen($pmt->nofacture)<15){?>
+    <h4>Transaction	<?php if( ! $lespaiements){?><small>Aucune facture pour cet AWB.</small><?php }elseif(strlen((string) $pmt->nofacture)<15){?>
 
 			<small style="color:#000000; font-size:22px;">
 				No facture: <strong><?php echo $pmt->nofacture;?></strong>
@@ -192,7 +192,7 @@ foreach($lespaiements as $pmt){$i++;$total+= (float) $pmt->apayer;}
           <td></td>
             <td></td>
             <td align="right"><strong>Montant</strong></td>
-        <td align="right"><strong>$<?php echo round($somme-"1",2)?><strong/></td>
+        <td align="right"><strong>$<?php echo round($lespaiements ? $somme-1 : 0,2)?><strong/></td>
             <td class="center"><strong><?php echo $pmt->monnaie_apayer?><strong/></td>
           </tr>
           <tr>
@@ -208,7 +208,7 @@ foreach($lespaiements as $pmt){$i++;$total+= (float) $pmt->apayer;}
               <td></td>
                 <td></td>
                 <td align="right"><strong>Total Facture</strong></td>
-            <td align="right"><strong>$<?php echo round($apayer2-"1",2)?><strong/></td>
+            <td align="right"><strong>$<?php echo round($lespaiements ? $apayer2-1 : 0,2)?><strong/></td>
                 <td class="center"><strong><?php echo $pmt->monnaie_apayer?><strong/></td>
               </tr>
           <tr>
@@ -216,7 +216,7 @@ foreach($lespaiements as $pmt){$i++;$total+= (float) $pmt->apayer;}
             <td></td>
               <td></td>
               <td align="right"><strong>Total Paiement</strong></td>
-          <td align="right"><strong>$<?php echo round($paiement-"1",2)?><strong/></td>
+          <td align="right"><strong>$<?php echo round($lespaiements ? $paiement-1 : 0,2)?><strong/></td>
               <td class="center"><strong><?php echo $pmt->monnaie_apayer?><strong/></td>
             </tr>
           <tr>

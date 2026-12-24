@@ -4,7 +4,7 @@ if(isset($_SESSION['droit']['a4']) and $_SESSION['droit']['a4']=="1"){
 }else{
 	redirect('home');
 }
-foreach($lessegments as $row){}
+$row = $vol; // en-tete, aussi pour un vol sans AWB
 $datesession = $this->session->ladate;
 ?>
 

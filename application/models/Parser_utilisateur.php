@@ -24,21 +24,21 @@ class Parser_utilisateur extends CI_Model
 	}
 	public function set_a_utilisateur($utilisateur_code,$data)
 	{
-	$this->db->where('identreprise', $utilisateur_code);
-	$this->db->update('entreprise', $data);
-	return TRUE;
+	return (bool) $this->historique->suivre('entreprise', 'identreprise', $utilisateur_code, function () use ($utilisateur_code, $data) {
+		return $this->db->where('identreprise', $utilisateur_code)->update('entreprise', $data);
+	});
 	}
 	public function set_a_testuser($id2,$data)
 	{
-	$this->db->where('identreprise', $id2);
-	$this->db->update('entreprise', $data);
-	return TRUE;
+	return (bool) $this->historique->suivre('entreprise', 'identreprise', $id2, function () use ($id2, $data) {
+		return $this->db->where('identreprise', $id2)->update('entreprise', $data);
+	});
 	}
 	public function set_a_password($utilisateur_code,$data)
 	{
-	$this->db->where('identreprise', $utilisateur_code);
-	$this->db->update('entreprise', $data);
-	return TRUE;
+	return (bool) $this->historique->suivre('entreprise', 'identreprise', $utilisateur_code, function () use ($utilisateur_code, $data) {
+		return $this->db->where('identreprise', $utilisateur_code)->update('entreprise', $data);
+	});
 	}
 	public function testuser($id,$passe)
 	{
@@ -74,8 +74,9 @@ $this->db->where('identreprise', $id);
 
 	public function ajouter($data)
 	{
-		$query = $this->db->insert('entreprise', $data);
-		return $query;
+		return $this->historique->suivre('entreprise', 'identreprise', $data['identreprise'], function () use ($data) {
+			return $this->db->insert('entreprise', $data);
+		});
 	}
 
 	// public function get_client($id,$parent)

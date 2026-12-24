@@ -75,4 +75,4 @@ a40, a41 et a42 (traçabilité) sont accordés par défaut aux groupes **Admin**
 |---|---|---|
 | a40 | Gérer les Points of Loading et les Country of Unloading du manifeste (menu Export) | `Export::points_chargement`, `Export::ajouter_point_chargement`, `Export::modifier_point_chargement`, `Export::pays_dechargement`, `Export::ajouter_pays_dechargement`, `Export::modifier_pays_dechargement` |
 | a41 | Archives AWB (archiver un numéro, consulter les archives) | `Export::archives_awb`, `Export::detail_archive_awb`, `Export::archiver_awb` |
-| a42 | Traçabilité : page d'audit et affichage du créateur / modificateur à l'écran (AWB, archives) | `Audit::index` ; vues via `sigco_voir_tracabilite()` |
+| a42 | Traçabilité : page d'audit et affichage du créateur / modificateur à l'écran (AWB, archives) | `Audit::index`, `Audit::historique` ; vues via `sigco_voir_tracabilite()` |

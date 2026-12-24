@@ -25,7 +25,7 @@ if(isset($_SESSION['droit']['a3']) and $_SESSION['droit']['a3']=="1"){
 
 						<div class="row">
 							<div class="col-lg-4 col-lg-push-2">
-							<?php echo form_open('import/precol/i/precol','class="form-inline"');?>
+							<?php echo form_open('import/precol/i/precol','class="form-inline" data-sigco-recharge="vierge"');?>
 
 								<div class="input-group">
 								  <input autocomplete="off" type="text" name="custum" id="custum" size="30%" class="form-control" placeholder="No de vol" value="" required />

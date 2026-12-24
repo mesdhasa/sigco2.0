@@ -57,6 +57,9 @@ foreach($lespaiements as $pmt){$i++;$total+= (float) $pmt->apayer;}
 
 					<div class="page-content">
 
+<?php if( ! empty($autres_vols)){ ?><div class="alert alert-info" style="padding:6px 10px">Cet AWB est aussi arriv&eacute; sur : <?php foreach($autres_vols as $av){ ?><a href="<?php echo base_url('Recherche/detail/recherche/'.$row->awbl.'/'.(int) $av->segmentid)?>"><?php echo e($av->Voyage_number.' ('.$av->custum.')')?></a> le <?php echo e(date('d/m/Y', strtotime((string) $av->Date_of_arrival)))?>, <?php echo (int) $av->qty?> / <?php echo (int) $av->qtytotal?> colis. <?php } ?></div><?php } ?>
+<?php $this->load->view('trace_document', array('type_doc' => 'awb_import', 'reference' => $row->awbl)); ?>
+
             <div class="row">
               <div class="col-lg-12 col-md-12 col-xs-12">
               <div class="table-responsive">
@@ -247,11 +250,9 @@ foreach($lespaiements as $pmt){$i++;$total+= (float) $pmt->apayer;}
   </div>
 </div>
 <div class="row">
-  <?php
- foreach ($lespaiements as $pmt) {
- }?>
+  <?php $pmt = $lespaiements ? end($lespaiements) : (object) array('nofacture' => '', 'monnaie_apayer' => ''); ?>
   <div class="col-lg-12 col-md-12 col-xs-12">
-    <h4>Transaction	<?php if(strlen($pmt->nofacture)<15){?>
+    <h4>Transaction	<?php if( ! $lespaiements){?><small>Aucune facture pour cet AWB.</small><?php }elseif(strlen((string) $pmt->nofacture)<15){?>
 
 			<small style="color:#000000; font-size:22px;">
 				No facture: <strong><?php echo $pmt->nofacture;?></strong>

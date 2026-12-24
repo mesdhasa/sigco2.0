@@ -54,6 +54,8 @@ class Home extends MY_Controller {
 		{
 			// le calcul continue meme si l'utilisateur quitte la page entre-temps
 			ignore_user_abort(TRUE);
+			// libere la session : sinon toutes les autres pages de l'utilisateur attendent la fin du calcul
+			session_write_close();
 			$compteurs = array_merge(
 				$this->Parser->compteurs_awbl(),
 				$this->Parser->compteurs_factures_impayees()

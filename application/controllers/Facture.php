@@ -58,20 +58,16 @@ public function index()
 if($_SESSION['account']['code'] == ""){
 redirect('login');
 }
-$val = "";
-if(isset($_POST['noawbl'])){
-$this->session->set_userdata('sesnumber', $_POST['noawbl']);
-}
-if($this->session->userdata('sesnumber') != ""){
-$val = $this->session->userdata('sesnumber');
-}
+// Page vierge : l'ancienne recherche ne revient pas dans les champs
+$val = isset($_POST['noawbl']) ? (string) $_POST['noawbl'] : "";
+$this->session->unset_userdata(array('sesnumber', 'sigco_filtre_facturation'));
 
 $data['act']		='f';
 $data['y']			='rech';
 // Sans recherche, get_awblFacture('') renvoyait les 51 000 AWBL (non affiches par la vue)
 $data['lessegments']= 	($val === '') ? array() : $this->Parser->get_awblFacture($val);
 $data['compagnie']	= $this->Parser->get_compagnie();
-$data['filtre']		= is_array($this->session->userdata('sigco_filtre_facturation')) ? $this->session->userdata('sigco_filtre_facturation') : array();
+$data['filtre']		= array();
 $this->session->client = "";
 $data['data']= 	0;
 // $data['data']=$this->page->loadpage('getData2','Parser','facture/index',0,'getDataCount');
@@ -276,6 +272,7 @@ $data['client']			= 	$this->Parser->get_client_client();
 $data['clientcode'] = 	$this->Parser->get_allclient();
 $data['lesnorapport']		= 	$this->Parser->get_noRapport_pmt($val);
 
+$data['nofacture']		= 	'';
 foreach($lespaiements as $pmt){
 if($pmt->nofacture != ""){
 $data['nofacture']		= 	$pmt->nofacture;
@@ -284,7 +281,7 @@ $data['nofacture']		= 	$pmt->nofacture;
 
 
 if(!isset($this->session->client) or $this->session->client==""){
-$this->session->client = $pmt->codeclient;
+$this->session->client = $lespaiements ? end($lespaiements)->codeclient : ""; // AWB sans facture : pas de client
 }
 
 $this->load->view('factbill',$data);
@@ -1458,6 +1455,7 @@ $data['clientcode'] = 	$this->Parser->get_allclient();
 $data['lesnorapport']		= 	$this->Parser->get_noRapport_pmt_exp($val);
 
 
+$data['nofacture']		= 	'';
 foreach($lespaiements as $pmt){
 if($pmt->nofacture != ""){
 $data['nofacture']		= 	$pmt->nofacture;
@@ -1466,7 +1464,7 @@ $data['nofacture']		= 	$pmt->nofacture;
 
 
 if(!isset($this->session->client) or $this->session->client==""){
-$this->session->client = $pmt->codeclient;
+$this->session->client = $lespaiements ? end($lespaiements)->codeclient : ""; // AWB sans facture : pas de client
 }
 
 $this->load->view('factbill_ex',$data);
@@ -1490,6 +1488,7 @@ $data['client']			= 	$this->Parser->get_client_client();
 $data['clientcode'] = 	$this->Parser->get_allclient();
 $data['lesnorapport']		= 	$this->Parser->get_noRapport_pmt_mesdhasa($val);
 
+$data['nofacture']		= 	'';
 foreach($lespaiements as $pmt){
 if($pmt->nofacture != ""){
 $data['nofacture']		= 	$pmt->nofacture;
@@ -1498,7 +1497,7 @@ $data['nofacture']		= 	$pmt->nofacture;
 
 
 if(!isset($this->session->client) or $this->session->client==""){
-$this->session->client = $pmt->codeclient;
+$this->session->client = $lespaiements ? end($lespaiements)->codeclient : ""; // AWB sans facture : pas de client
 }
 
 $this->load->view('factbill_mesdhasa',$data);

@@ -7,6 +7,11 @@ class Parser extends CI_Model
 	{
 	}
 
+	public function get_vol($id)
+	{
+		return $this->db->where('id', (int) $id)->get('segment')->row();
+	}
+
 	public function get_segments()
 	{
 		$this->db->select('*');
@@ -144,10 +149,23 @@ class Parser extends CI_Model
 		}
 	}
 
+	/**
+	 * Cree un vol. @return int|false  son id ; FALSE s'il n'a pas ete cree avec un id propre
+	 * (AUTO_INCREMENT absent sur segment.id : tous les vols auraient l'id 0 et leurs AWB seraient melanges).
+	 */
 	public function set($data)
 	{
-		$sql = $this->db->insert_string('segment', $data);
-		return $this->db->query($sql);
+		return $this->historique->suivre('segment', 'custum', $data['custum'], function () use ($data) {
+			$ok = $this->db->insert('segment', $data);
+			$id = (int) $this->db->insert_id();
+			if ( ! $ok OR $id <= 0)
+			{
+				log_message('error', 'SIGCO : vol '.$data['custum'].' cree sans id (AUTO_INCREMENT absent sur segment.id ?). Lancer : php index.php outils verifier_schema');
+				$this->db->where('id', 0)->where('custum', $data['custum'])->delete('segment');
+				return FALSE;
+			}
+			return $id;
+		});
 	}
 	public function verify_awbl($id)
 	{
@@ -159,6 +177,15 @@ class Parser extends CI_Model
 		} else {
 			return false;
 		}
+	}
+	/** Enregistre un AWB (buil) et sa facture : les deux, ou rien. */
+	private function _ajouter_bill($data, $datapmt)
+	{
+		$data['datecreated'] = date('Y-m-d H:i:s');
+		return $this->historique->suivre('buil', 'awbl', $data['awbl'], function () use ($data, $datapmt) {
+			$this->db->insert_batch('tbl_facture', $datapmt);
+			return $this->db->insert('buil', $data);
+		});
 	}
 	public function set_addawbl($data)
 	{
@@ -180,9 +207,7 @@ class Parser extends CI_Model
 			'norapport'			=> $this->session->numrapport,
 			'awbl'				=> $data['awbl']
 		);
-		$this->db->insert_batch('tbl_facture', $datapmt);
-		$sql = $this->db->insert_string('buil', $data);
-		return $this->db->query($sql);
+		return $this->_ajouter_bill($data, $datapmt);
 	}
 	public function set_addawbl_exp($data)
 	{
@@ -204,9 +229,7 @@ class Parser extends CI_Model
 			'norapport'			=> $this->session->numrapport,
 			'awbl'				=> $data['awbl']
 		);
-		$this->db->insert_batch('tbl_facture', $datapmt);
-		$sql = $this->db->insert_string('buil', $data);
-		return $this->db->query($sql);
+		return $this->_ajouter_bill($data, $datapmt);
 	}
 	public function set_addawbl_mesdhasa($data)
 	{
@@ -228,101 +251,64 @@ class Parser extends CI_Model
 			'norapport'			=> $this->session->numrapport,
 			'awbl'				=> $data['awbl']
 		);
-		$this->db->insert_batch('tbl_facture', $datapmt);
-		$sql = $this->db->insert_string('buil', $data);
-		return $this->db->query($sql);
+		return $this->_ajouter_bill($data, $datapmt);
 	}
-	public function setBuilSegment($segment, $datasegment, $buil, $databuil, $id)
+	/**
+	 * Enregistre un manifeste XML dans un vol ouvert : en-tete du vol, AWB (buil) et une facture
+	 * "Redevance informatiques" par AWB qui n'etait dans aucun vol. Tout est enregistre, ou rien.
+	 *
+	 * @param int   $id       vol (segment.id)
+	 * @param array $segment  colonnes de l'en-tete
+	 * @param array $lignes   AWB lus par la librairie Manifeste_xml
+	 * @return array('ok' => bool, 'message' => string)
+	 */
+	public function importer_manifeste($id, array $segment, array $lignes)
 	{
-		$is_set = false;
-		//begin transaction
+		$id = (int) $id;
 		$this->db->trans_begin();
 
-		// insert in table segment
-		$this->db->where('id', $id);
-		$this->db->update($segment, $datasegment);
+		// FOR UPDATE : deux envois simultanes du meme vol passent l'un apres l'autre
+		$vol = $this->db->query('SELECT id, status, custum FROM segment WHERE id = ? FOR UPDATE', array($id))->row();
+		if ( ! $vol OR (int) $vol->status !== 1)
+		{
+			$this->db->trans_rollback();
+			return array('ok' => FALSE, 'message' => $vol
+				? 'Le vol '.$vol->custum.' a deja recu son manifeste. Creez un nouveau vol pour importer un autre XML.'
+				: 'Vol introuvable.');
+		}
 
-
-		for ($i = 0; $i < count($databuil['awbl']); $i++) {
-
-			$code = $databuil['notify_code'][$i];
-			$name = $databuil['notify_name'][$i];
-			$address = $databuil['notify_adress'][$i];
-			if (empty($databuil['notify_code'][$i])) {
-				$code = NULL;
+		// AWB deja connus (une requete par lot au lieu d'une par AWB)
+		$connus = array();
+		foreach (array_chunk(array_values(array_unique(array_column($lignes, 'awbl'))), 500) as $lot)
+		{
+			$q = $this->db->select('awbl, MAX(segmentid = '.$id.') AS ici', FALSE)->where_in('awbl', $lot)->group_by('awbl')->get('buil');
+			foreach ($q->result() as $r)
+			{
+				$connus[$r->awbl] = (int) $r->ici;
 			}
-			if (empty($databuil['notify_name'][$i])) {
-				$name = NULL;
+		}
+		if (in_array(1, $connus, TRUE))
+		{
+			$this->db->trans_rollback();
+			return array('ok' => FALSE, 'message' => 'Des AWB de ce manifeste sont deja dans le vol '.$vol->custum.' : '
+				.implode(', ', array_slice(array_keys($connus, 1, TRUE), 0, 10)).'.');
+		}
+
+		$horodatage = date('YmdHis');
+		$bills = $factures = array();
+		foreach ($lignes as $i => $l)
+		{
+			unset($l['ligne']);
+			foreach (array('notify_code', 'notify_name', 'notify_adress') as $c)
+			{
+				if ($l[$c] === '') { $l[$c] = NULL; }
 			}
-			if (empty($databuil['notify_adress'][$i])) {
-				$address = NULL;
-			}
-
-
-
-			$datapointage[] = array(
-				'awbl'		=> $databuil['awbl'][$i],
-				'pointerle'	=> date('y-m-d'),
-				'xmlle'		=> date('y-m-d'),
-				'status'	=> '0'
-			);
-			//=====================
-
-			if ($this->verify_awbl($databuil['awbl'][$i]) == true) {
-				$data[] = array(
-					// 'duplicate'=>'*',
-					'awbl' => $databuil['awbl'][$i],
-					'consignee' => $databuil['consignee'][$i],
-					'currency' => $databuil['currency'][$i],
-					'freight' => $databuil['freight'][$i],
-					'notify_adress' => $address,
-					'notify_code' => $code,
-					'notify_name' => $name,
-					'package' => $databuil['package'][$i],
-					'segmentid' => $id,
-					'qty' => $databuil['qty'][$i],
-					'qtytotal' => $databuil['qtytotal'][$i],
-					'typeawbl' => 'import',
-					'weight' => $databuil['weight'][$i]
-				);
-
-				// $datapmt[]=array(
-				// 'idtx'				=>date('YmdHis').$i,
-				// 'codetx'			=>'FAC',
-				// 'date'				=>date('y-m-d'),
-				// 'description'		=>'Redevance informatiques',
-				// 'apayer'			=>'',
-				// 'monnaie_apayer' 	=>'USD',
-				// 'payer'				=>'0',
-				// 'taux'				=>'',
-				// 'encaisse'			=>'',
-				// 'monnaie'			=>'',
-				// 'awbl_type'    => "import",
-				// 'nofacture'			=>date('YmdHis').valeur_n_chiffres($i,5),
-				// 'nopaiement'		=>'',
-				// 'status'			=>'1',
-				// 'norapport'			=>$this->session->numrapport,
-				// 'awbl'				=>$databuil['awbl'][$i]
-				// );
-			} else {
-				$data[] = array(
-					'awbl' => $databuil['awbl'][$i],
-					'consignee' => $databuil['consignee'][$i],
-					'currency' => $databuil['currency'][$i],
-					'freight' => $databuil['freight'][$i],
-					'notify_adress' => $address,
-					'notify_code' => $code,
-					'notify_name' => $name,
-					'package' => $databuil['package'][$i],
-					'segmentid' => $id,
-					'qty' => $databuil['qty'][$i],
-					'qtytotal' => $databuil['qtytotal'][$i],
-					'typeawbl' => 'import',
-					'weight' => $databuil['weight'][$i]
-
-				);
-				$datapmt[] = array(
-					'idtx'				=> date('YmdHis') . $i,
+			$bills[] = $l + array('segmentid' => $id, 'typeawbl' => 'import', 'datecreated' => date('Y-m-d H:i:s'));
+			if ( ! isset($connus[$l['awbl']]))
+			{
+				$connus[$l['awbl']] = 0; // une seule facture, meme si l'AWB est repete dans le fichier
+				$factures[] = array(
+					'idtx'				=> $horodatage . $i,
 					'codetx'			=> 'FAC',
 					'date'				=> date('y-m-d'),
 					'description'		=> 'Redevance informatiques',
@@ -332,48 +318,33 @@ class Parser extends CI_Model
 					'taux'				=> '',
 					'encaisse'			=> '',
 					'monnaie'			=> '',
-					'nofacture'			=> date('YmdHis') . valeur_n_chiffres($i, 5),
+					'nofacture'			=> $horodatage . valeur_n_chiffres($i, 5),
 					'nopaiement'		=> '',
-					'awbl_type'    => "import",
+					'awbl_type'			=> 'import',
 					'status'			=> '1',
 					'norapport'			=> $this->session->numrapport,
-					'awbl'				=> $databuil['awbl'][$i]
+					'awbl'				=> $l['awbl']
 				);
 			}
-
-
-
-			//================
 		}
-		// 	 echo "<pre>";
-		// print_r($data);
-		//    echo "</pre>";
-		//insert in table buil
-		$this->db->insert_batch('buil', $data);
 
-		if (count($datapmt) > 0) {
-			$this->db->insert_batch('tbl_facture', $datapmt);
+		$segment['status'] = '0'; // manifeste recu : le vol n'accepte plus d'autre XML
+		$this->set_a_segment($id, $segment);
+		$this->historique->suivre('buil', 'segmentid', $id, function () use ($bills) {
+			return $this->db->insert_batch('buil', $bills, NULL, 500);
+		});
+		if ($factures)
+		{
+			$this->db->insert_batch('tbl_facture', $factures, NULL, 500);
 		}
-		// $insert = array();
-		// foreach ($data as $elem) {
-		//  $insert[] = implode(',', array_values($elem));
-		// }
-		// $sql = 'INSERT INTO buils (`awbl`, `consignee`, `currency`, `freight`, `notify_adress`, `notify_code`, `notify_name`, `package`, `qty`, `qtytotal`, `segmentid`, `typeawbl`, `weight`)  VALUES (' . implode ('), (', $insert) . ');';
-		// 	$query = $this->db->query($sql);
 
-		//$this->db->update_batch('tbl_pointage',$datapointage,'awbl');
-
-
-
-
-		if ($this->db->trans_status() === FALSE) {
+		if ($this->db->trans_status() === FALSE)
+		{
 			$this->db->trans_rollback();
-			$is_set = false;
-		} else {
-			$this->db->trans_commit();
-			$is_set = true;
+			return array('ok' => FALSE, 'message' => 'L\'enregistrement a echoue : rien n\'a ete ajoute. Reessayez ou contactez l\'administrateur.');
 		}
-		return $is_set;
+		$this->db->trans_commit();
+		return array('ok' => TRUE, 'message' => count($bills).' AWB et '.count($factures).' facture(s) enregistres dans le vol '.$vol->custum.'.');
 	}
 	public function verify_awbl_data($i)
 	{
@@ -450,25 +421,17 @@ class Parser extends CI_Model
 
 	public function add_memo($data, $id)
 	{
-		$this->db->where('id', $id);
-		$query = $this->db->update('buil', $data);
-		return $query;
+		return $this->historique->suivre('buil', 'id', $id, function () use ($id, $data) {
+			return $this->db->where('id', $id)->update('buil', $data);
+		});
 	}
 	public function delete_vol($flight)
 	{
-		$this->db->where('id', $flight);
-		$query = $this->db->delete('segment');
-		return $query;
+		return $this->historique->suivre('segment', 'id', $flight, function () use ($flight) {
+			return $this->db->where('id', $flight)->delete('segment');
+		});
 	}
-	public function recherche_vol($flight)
-	{
-		$this->db->select('');
-		$this->db->join('compaganie', 'compaganie.idcompagnie = segment.idcompagnie', 'inner');
-		$this->db->like('Voyage_number', $flight);
-		$this->db->order_by("Date_of_arrival", "ASC");
-		$query = $this->db->get('segment');
-		return $query->result();
-	}
+	
 	public function get_droitt_depot($awbl)
 	{
 
@@ -552,22 +515,19 @@ class Parser extends CI_Model
 
 
 
-	public function recherche_vol_date($date1, $date2)
+	/** Vols Import par date d'arrivee et / ou numero de vol (voir sigco_periode_recherche()). */
+	public function rechercher_vols($periode)
 	{
-
-
-
-		// Parametres valides (AUDIT-001)
-
-
-
-		$date1 = sigco_date($date1); $date2 = sigco_date($date2);
-		$this->db->select('');
 		$this->db->join('compaganie', 'compaganie.idcompagnie = segment.idcompagnie', 'inner');
-		$this->db->order_by("Date_of_arrival", "ASC");
-		$where = "DATE(Date_of_arrival) BETWEEN " . $this->db->escape($date1) . " AND " . $this->db->escape($date2);
-		$query = $this->db->where($where)->get('segment');
-		return $query->result();
+		if ($periode['texte'] !== '')
+		{
+			$this->db->like('Voyage_number', $periode['texte']);
+		}
+		if ($periode['date1'] !== '')
+		{
+			$this->db->where('Date_of_arrival >=', $periode['date1'])->where('Date_of_arrival <=', $periode['date2']);
+		}
+		return $this->db->order_by('Date_of_arrival', 'ASC')->order_by('id', 'ASC')->get('segment')->result();
 	}
 
 	public function recherche_details_de_caisse($date1, $date2, $compagnie = '')
@@ -871,8 +831,9 @@ class Parser extends CI_Model
 			'nocharge'	=> $nc
 		);
 
-		$this->db->where('awbl', $id);
-		$this->db->update('buil', $data);
+		$this->historique->suivre('buil', 'awbl', $id, function () use ($id, $data) {
+			return $this->db->where('awbl', $id)->update('buil', $data);
+		});
 		return 0;
 	}
 	public function awbl_none()
@@ -1164,6 +1125,14 @@ class Parser extends CI_Model
 		$query = $this->db->get('buil');
 		return $query->result();
 	}
+	/** Autres vols sur lesquels le meme AWB Import est arrive (envoi en plusieurs parties). */
+	public function get_vols_awbl($awbl, $sauf)
+	{
+		return $this->db->select('buil.segmentid, buil.qty, buil.qtytotal, segment.custum, segment.Voyage_number, segment.Date_of_arrival')
+			->join('segment', 'segment.id = buil.segmentid', 'inner')
+			->where('buil.awbl', $awbl)->where('buil.typeawbl', 'import')->where('buil.segmentid !=', $sauf)
+			->order_by('segment.Date_of_arrival')->get('buil')->result();
+	}
 	public function get_a_segment($id)
 	{
 		$this->db->select('*');
@@ -1174,15 +1143,15 @@ class Parser extends CI_Model
 	}
 	public function set_a_segment($id, $data)
 	{
-		$this->db->where('id', $id);
-		$this->db->update('segment', $data);
-		return true;
+		return $this->historique->suivre('segment', 'id', $id, function () use ($id, $data) {
+			return $this->db->where('id', $id)->update('segment', $data);
+		});
 	}
 	public function set_a_degroupage($id, $data)
 	{
-		$this->db->where('iddeg', $id);
-		$this->db->update('degroupage', $data);
-		return true;
+		return $this->historique->suivre('degroupage', 'iddeg', $id, function () use ($id, $data) {
+			return $this->db->where('iddeg', $id)->update('degroupage', $data);
+		});
 	}
 	public function set_a_degroupage2($buil, $data2)
 	{
@@ -1376,8 +1345,9 @@ class Parser extends CI_Model
 	}
 	public function set_degroupage($data)
 	{
-		$query = $this->db->insert('degroupage', $data);
-		return $query;
+		return $this->historique->suivre('degroupage', 'idbuil', $data['idbuil'], function () use ($data) {
+			return $this->db->insert('degroupage', $data);
+		});
 	}
 	public function get_degroupage($id)
 	{
@@ -1387,21 +1357,21 @@ class Parser extends CI_Model
 	}
 	public function del_degroupage($id)
 	{
-		$this->db->where('iddeg', $id);
-		$query = $this->db->delete('degroupage');
-		return $query;
+		return $this->historique->suivre('degroupage', 'iddeg', $id, function () use ($id) {
+			return $this->db->where('iddeg', $id)->delete('degroupage');
+		});
 	}
 	public function del_degroupage1($id)
 	{
-		$this->db->where('awbl', $id);
-		$query = $this->db->delete('tbl_facture');
-		return $query;
+		return $this->historique->suivre('tbl_facture', 'awbl', $id, function () use ($id) {
+			return $this->db->where('awbl', $id)->delete('tbl_facture');
+		});
 	}
 	public function del_degroupage2($id)
 	{
-		$this->db->where('awbl', $id);
-		$query = $this->db->delete('buil');
-		return $query;
+		return $this->historique->suivre('buil', 'awbl', $id, function () use ($id) {
+			return $this->db->where('awbl', $id)->delete('buil');
+		});
 	}
 	public function del_degroupage3($id)
 	{
@@ -1433,16 +1403,15 @@ class Parser extends CI_Model
 	}
 	public function deletePaiement($id)
 	{
-		$this->db->where('idtx', $id);
-		$this->db->where('description !=', 'Redevance informatiques');
-		$query = $this->db->delete('tbl_facture');
-		return $query;
+		return $this->historique->suivre('tbl_facture', 'idtx', $id, function () use ($id) {
+			return $this->db->where('idtx', $id)->where('description !=', 'Redevance informatiques')->delete('tbl_facture');
+		});
 	}
 	public function deleteFacture_detail1($id)
 	{
-		$this->db->where('nopaiement', $id);
-		$query = $this->db->delete('tbl_facture');
-		return $query;
+		return $this->historique->suivre('tbl_facture', 'nopaiement', $id, function () use ($id) {
+			return $this->db->where('nopaiement', $id)->delete('tbl_facture');
+		});
 	}
 	public function deleteFacture_detail2($id)
 	{
@@ -1452,25 +1421,23 @@ class Parser extends CI_Model
 	}
 	public function valider_facture($id, $data)
 	{
-		$this->db->where('awbl', $id);
-		$query = $this->db->update('tbl_facture', $data);
-		return $query;
+		return $this->historique->suivre('tbl_facture', 'awbl', $id, function () use ($id, $data) {
+			return $this->db->where('awbl', $id)->update('tbl_facture', $data);
+		});
 	}
 
 	public function update_buill($id, $data, $segmentid)
 	{
-		$this->db->where('awbl', $id);
-		$this->db->where('segmentid', $segmentid);
-		$query = $this->db->update('buil', $data);
-		return $query;
+		return $this->historique->suivre('buil', 'awbl', $id, function () use ($id, $data, $segmentid) {
+			return $this->db->where('awbl', $id)->where('segmentid', $segmentid)->update('buil', $data);
+		});
 	}
 
 	public function update_num_client($id, $data)
 	{
-		$this->db->where('awbl', $id);
-		$this->db->where('awbl_type', 'import');
-		$query = $this->db->update('tbl_facture', $data);
-		return $query;
+		return $this->historique->suivre('tbl_facture', 'awbl', $id, function () use ($id, $data) {
+			return $this->db->where('awbl', $id)->where('awbl_type', 'import')->update('tbl_facture', $data);
+		});
 	}
 
 	public function get_facture($id)
@@ -1609,9 +1576,9 @@ class Parser extends CI_Model
 	}
 	public function set_a_rabais($id, $data)
 	{
-		$this->db->where('idtx', $id);
-		$this->db->update('tbl_facture', $data);
-		return true;
+		return $this->historique->suivre('tbl_facture', 'idtx', $id, function () use ($id, $data) {
+			return $this->db->where('idtx', $id)->update('tbl_facture', $data);
+		});
 	}
 
 	/**
@@ -1834,25 +1801,130 @@ class Parser extends CI_Model
 		}
 		// return $query->result();
 	}
-	public function get_nolivraison($no)
+	/** Condition SQL "pas encore livre" sur une colonne receveur ('n' par defaut en base). */
+	private function _non_livre($colonne)
 	{
-		$this->db->where('awbl', $no);
-		$this->db->join('degroupage', 'degroupage.idbuil = buil.awbl', 'inner');
-		$this->db->where('nolivraison !=', '--');
-		// $this->db->where('recupar ==','n');
-		$this->db->where('typeawbl', 'import');
-		$query = $this->db->get('buil');
-		return $query->result();
+		return "($colonne IS NULL OR $colonne IN ('n', ''))";
 	}
 
-	public function get_nolivraison2($no)
+	/**
+	 * Colis a livrer pour un code saisi : AWB, numero de facture, autorisation de livraison (OK...)
+	 * ou AWB degroupe, plus les AWB deja choisis dans la page.
+	 *
+	 * @return array('code', 'awbs' => AWB affiches, 'colis' => lignes de buil, 'degroupage' => lignes de degroupage, 'messages')
+	 */
+	public function rechercher_livraison($code, array $deja = array())
 	{
-		$this->db->where('awbl', $no);
-		$this->db->where('nolivraison !=', '--');
-		$this->db->where('typeawbl', 'import');
-		$query = $this->db->get('buil');
-		return $query->result();
+		$code = mb_strtoupper(trim((string) $code), 'UTF-8');
+		if (preg_match('/^(\d{3})(\d{8})$/', $code, $m))
+		{
+			$code = $m[1].'-'.$m[2];
+		}
+		$r = array('code' => $code, 'awbs' => array(), 'colis' => array(), 'degroupage' => array(), 'messages' => array());
+
+		$trouves = array();
+		if ($code !== '')
+		{
+			$q = $this->db->query("SELECT awbl FROM buil WHERE awbl = ? AND typeawbl = 'import'
+				UNION SELECT awbl FROM buil WHERE nolivraison = ? AND nolivraison <> '--' AND typeawbl = 'import'
+				UNION SELECT awbl FROM tbl_facture WHERE nofacture = ? AND awbl_type = 'import'
+				UNION SELECT idbuil FROM degroupage WHERE nobuil = ?", array($code, $code, $code, $code));
+			$trouves = array_column($q->result_array(), 'awbl');
+			if ( ! $trouves)
+			{
+				$r['messages'][] = 'Aucun colis Import pour le code '.$code.'.';
+			}
+		}
+		$awbs = array_values(array_unique(array_filter(array_merge(array_map('strval', array_slice($deja, 0, 200)), $trouves), 'strlen')));
+		if ( ! $awbs)
+		{
+			return $r;
+		}
+
+		$bills = $this->db->select("buil.*, segment.Voyage_number, segment.Date_of_arrival, ".$this->_non_livre('buil.recupar')." AS a_livrer,
+				(SELECT MAX(f.nofacture) FROM tbl_facture f WHERE f.awbl = buil.awbl AND f.awbl_type = 'import' AND CHAR_LENGTH(f.nofacture) < 15) AS facture", FALSE)
+			->join('segment', 'segment.id = buil.segmentid', 'left')
+			->where_in('buil.awbl', $awbs)->where('typeawbl', 'import')->order_by('buil.id')->get('buil')->result();
+		$parts = $this->db->select('degroupage.*, '.$this->_non_livre('recupar2').' AS a_livrer', FALSE)
+			->where_in('idbuil', $awbs)->order_by('iddeg')->get('degroupage')->result();
+
+		$autorisation = $poids = $degroupe = array();
+		foreach ($bills as $b)
+		{
+			if ((string) $b->nolivraison !== '' && $b->nolivraison !== '--') { $autorisation[$b->awbl] = $b->nolivraison; }
+			$poids[$b->awbl] = (isset($poids[$b->awbl]) ? $poids[$b->awbl] : 0) + (float) $b->weight;
+		}
+		foreach ($parts as $p)
+		{
+			$degroupe[$p->idbuil] = (isset($degroupe[$p->idbuil]) ? $degroupe[$p->idbuil] : 0) + (float) $p->poids;
+			if ( ! isset($autorisation[$p->idbuil])) { continue; }
+			if ( ! $p->a_livrer)
+			{
+				$r['messages'][] = 'AWB degroupe '.$p->nobuil.' : deja livre a '.$p->recupar2.'.';
+				continue;
+			}
+			$p->autorisation = $autorisation[$p->idbuil];
+			$r['degroupage'][] = $p;
+			$r['awbs'][$p->idbuil] = $p->idbuil;
+		}
+		foreach ($bills as $b)
+		{
+			if ((string) $b->nolivraison === '' OR $b->nolivraison === '--')
+			{
+				$r['messages'][] = 'AWB '.$b->awbl.' (vol '.$b->Voyage_number.') : pas encore d\'autorisation de livraison (a donner dans la facturation).';
+				continue;
+			}
+			if ( ! $b->a_livrer)
+			{
+				$r['messages'][] = 'AWB '.$b->awbl.' : deja livre'.($b->datelivre ? ' le '.date('d/m/Y', strtotime($b->datelivre)) : '').' a '.$b->recupar.'.';
+				continue;
+			}
+			$b->reste = isset($degroupe[$b->awbl]) ? round($poids[$b->awbl] - $degroupe[$b->awbl], 2) : NULL;
+			if ($b->reste !== NULL && $b->reste <= 0)
+			{
+				continue; // tout le poids est degroupe : la livraison se fait dans le formulaire de degroupage
+			}
+			$r['colis'][] = $b;
+			$r['awbs'][$b->awbl] = $b->awbl;
+		}
+		$r['messages'] = array_values(array_unique($r['messages']));
+		return $r;
 	}
+
+	/** Livre des colis (buil.id). Seuls les colis Import autorises et non livres sont touches. @return int */
+	public function livrer_colis(array $ids, array $livraison)
+	{
+		$ids = array_filter(array_map('intval', $ids));
+		if ( ! $ids) { return 0; }
+		return (int) $this->historique->suivre('buil', 'id', $ids, function () use ($ids, $livraison) {
+			// verrouille : deux envois du meme colis ne le livrent qu'une fois
+			$bills = $this->db->query("SELECT id, awbl FROM buil WHERE id IN ? AND typeawbl = 'import' AND nolivraison NOT IN ('--', '') AND "
+				.$this->_non_livre('recupar').' FOR UPDATE', array($ids))->result_array();
+			if ( ! $bills) { return 0; }
+			$this->db->where_in('id', array_column($bills, 'id'))->update('buil', $livraison);
+			$this->db->where_in('awbl', array_unique(array_column($bills, 'awbl')))
+				->update('tbl_pointage', array('pointerle' => $livraison['datelivre'], 'status' => '1'));
+			return count($bills);
+		});
+	}
+
+	/** Livre des colis degroupes. @param array $lignes iddeg => colonnes  @return int */
+	public function livrer_degroupage(array $lignes)
+	{
+		return (int) $this->historique->suivre('degroupage', 'iddeg', array_keys($lignes), function () use ($lignes) {
+			$q = $this->db->query("SELECT DISTINCT d.iddeg, b.nolivraison FROM degroupage d INNER JOIN buil b ON b.awbl = d.idbuil
+				WHERE d.iddeg IN ? AND b.typeawbl = 'import' AND b.nolivraison NOT IN ('--', '') AND ".$this->_non_livre('d.recupar2').' FOR UPDATE', array(array_keys($lignes)));
+			$faits = array();
+			foreach ($q->result() as $d)
+			{
+				$this->db->where('iddeg', $d->iddeg)->update('degroupage', $lignes[$d->iddeg] + array('autorisation_livrer' => $d->nolivraison));
+				$faits[$d->iddeg] = TRUE;
+			}
+			return count($faits);
+		});
+	}
+
+	
 
 	public function get_paiement_recu($no)
 	{
@@ -2065,29 +2137,30 @@ class Parser extends CI_Model
 
 	public function set_les_bills($data)
 	{
-		$this->db->where('YEAR(datenotification) =', 0, FALSE); // = "datenotification = '0000-00-00'", valable aussi sous NO_ZERO_DATE (MySQL 8/9)
-		$query = $this->db->update_batch('buil', $data, 'id');
-		return $query;
+		return $this->historique->suivre('buil', 'id', array_column($data, 'id'), function () use ($data) {
+			$this->db->where('YEAR(datenotification) =', 0, FALSE); // = "datenotification = '0000-00-00'", valable aussi sous NO_ZERO_DATE (MySQL 8/9)
+			return $this->db->update_batch('buil', $data, 'id');
+		});
 	}
 
 	public function set_les_bills2($data)
 	{
-		// $this->db->where('datenotification =', '0000-00-00');
-		$query = $this->db->update_batch('buil', $data, 'id');
-		return $query;
+		return $this->historique->suivre('buil', 'id', array_column($data, 'id'), function () use ($data) {
+			return $this->db->update_batch('buil', $data, 'id');
+		});
 	}
 	public function set_notif3($id, $data)
 	{
-		$this->db->where('id', $id);
-		$query = $this->db->update('buil', $data);
-		return $query;
+		return $this->historique->suivre('buil', 'id', $id, function () use ($id, $data) {
+			return $this->db->where('id', $id)->update('buil', $data);
+		});
 	}
 
 	public function update_consignee($id, $data)
 	{
-		$this->db->where('awbl', $id);
-		$query = $this->db->update('tbl_facture', $data);
-		return $query;
+		return $this->historique->suivre('tbl_facture', 'awbl', $id, function () use ($id, $data) {
+			return $this->db->where('awbl', $id)->update('tbl_facture', $data);
+		});
 	}
 	public function lescca($awbl)
 	{

@@ -67,7 +67,7 @@ if (!empty($nowh)) {
 										?>
                         </div>
                   <div class="col-lg-6">
-                    <?php echo form_open('export/export/Airway_Bill','class="form-inline"');?>
+                    <?php echo form_open('export/export/Airway_Bill','class="form-inline" data-sigco-recharge="vierge"');?>
                     <div class="input-group">
                       <input autocomplete="off" type="text" name="custum" id="custum" size="20%" class="form-control" placeholder="" value=""/>
                       <span class="input-group-btn">

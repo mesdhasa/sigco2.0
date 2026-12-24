@@ -40,21 +40,21 @@ if(isset($_SESSION['droit']['a4']) and $_SESSION['droit']['a4']=="1"){
 						<?php } ?>
 						<div class="row">
 							<div class="col-lg-12">
-							<?php echo form_open('import/recherchevol/i/lister','class="form-inline"');?>
+							<?php echo form_open('import/recherchevol/i/lister','class="form-inline" data-sigco-recharge="vierge"');?>
 							<div class="form-group">
 							<label class="control-label col-sm-4 col-lg-pull-0" for="date1"><strong>Date du:</strong></label>
 							 <div class="col-sm-3">
-									<input autocomplete="off" type="text" class="form-control" id="datecustum" placeholder="Date " name="date1" value="" />
+									<input autocomplete="off" type="text" class="form-control" id="datecustum" placeholder="Date " name="date1" value="<?php echo $periode['date1'] ? date('d/m/Y', strtotime($periode['date1'])) : ''?>" />
 							 </div>
 							</div>
 							<div class="form-group">
 							<label class="control-label col-sm-2 col-lg-pull-0" for="date2"><strong>au:</strong></label>
 							<div class="col-sm-3">
-								 <input autocomplete="off" type="text" class="form-control" id="datecustum2" placeholder="Date " name="date2" value="" />
+								 <input autocomplete="off" type="text" class="form-control" id="datecustum2" placeholder="Date " name="date2" value="<?php echo $periode['date2'] ? date('d/m/Y', strtotime($periode['date2'])) : ''?>" />
 							</div>
 							</div>
 								<div class="input-group">
-								  <input autocomplete="off" type="text" name="custum" id="custum" size="20%" class="form-control" placeholder="No de vol" value=""/>
+								  <input autocomplete="off" type="text" name="custum" id="custum" size="20%" class="form-control" placeholder="No de vol" value="<?php echo e($periode['texte'])?>"/>
 								  <span class="input-group-btn">
 									<button class="btn btn-sm btn-primary" type="submit">
 													   <i class="ace-icon fa fa-search"></i>
@@ -72,7 +72,8 @@ if(isset($_SESSION['droit']['a4']) and $_SESSION['droit']['a4']=="1"){
 						</div>
 						<div class="row">
 							<div class="col-lg-12 col-md-12 col-xs-12">
-							<div class="table-responsive">
+							<?php if($periode['defaut']){ ?><p class="text-muted">Manifestes du jour (<?php echo date('d/m/Y')?>). Choisissez une autre date ou un num&eacute;ro de vol pour consulter les autres.</p><?php } if( ! $lessegments){ ?><div class="alert alert-info">Aucun manifeste pour cette recherche.</div><?php } ?>
+<div class="table-responsive">
 <table class="table table-striped table-condensed table-bordered table-hover">
     <thead>
       <tr>

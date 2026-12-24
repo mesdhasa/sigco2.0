@@ -48,47 +48,43 @@ class Recherche extends MY_Controller {
 
 		$this->load->view('recherche',$data);
 	}
+	/** Paiements de la facture de l'AWB ; aucun si l'AWB n'a pas (ou plus) de facture. */
+	private function _paiements_effectues($lespaiements)
+		{
+			$facture = $lespaiements ? end($lespaiements)->nofacture : NULL;
+			return $facture ? $this->Parser->get_paiement_effectue($facture) : array();
+		}
 	public function detail()
 		{
-			if($_SESSION['account']['code'] == ""){
-				redirect('login');
-			}
-			$data['lessegments']= 	array();
-			$val = $this->uri->segment(4);
-			$val2 = $this->uri->segment(5);
+			$val = (string) $this->uri->segment(4);
+			$val2 = (string) $this->uri->segment(5);
 			$data['act']			=	$this->uri->segment(2);
 			$data['y']				=	$this->uri->segment(3);
-			$data['id']				=	$this->uri->segment(4);
+			$data['id']				=	$val;
 			$data['lessegments']	= 	$this->Parser->get_Un_awbl($val,$val2);
-			$lespaiements			= 	$this->Parser->get_paiement_awbl_detail($val);
-			$data['lespaiements']	= 	$lespaiements;
-			foreach ($lespaiements as $pmt) {}
-			$data['lespaiments_efec']= 	$this->Parser->get_paiement_effectue($pmt->nofacture);
-
-
+			if( ! $data['lessegments']){
+				show_404();
+			}
+			$data['lespaiements']	= 	$this->Parser->get_paiement_awbl_detail($val);
+			$data['lespaiments_efec']= 	$this->_paiements_effectues($data['lespaiements']);
+			$data['autres_vols']		=	$this->Parser->get_vols_awbl($val, $val2);
 			$this->load->view('detail_bill',$data);
 		}
 		public function detail_ex()
-			{
-				if($_SESSION['account']['code'] == ""){
-					redirect('login');
-				}
-				$data['act']			=	'recherche';
-				// $data['y']				=	'index';
-				$data['lessegments']= 	array();
-				$val = $this->uri->segment(4);
-				$val2 = $this->uri->segment(5);
-				$data['act']			=	$this->uri->segment(2);
-				$data['y']				=	$this->uri->segment(3);
-				$data['id']				=	$this->uri->segment(4);
-				$data['lessegments']	= 	$this->Parser->get_Un_awbl_export($val,$val2);
-				$lespaiements			= 	$this->Parser->get_paiement_awbl_detail_ex($val);
-				$data['lespaiements']	= 	$lespaiements;
-				foreach ($lespaiements as $pmt) {}
-				$data['lespaiments_efec']= 	$this->Parser->get_paiement_effectue($pmt->nofacture);
-
-				$this->load->view('detail_bill_ex',$data);
+		{
+			$val = (string) $this->uri->segment(4);
+			$val2 = (string) $this->uri->segment(5);
+			$data['act']			=	$this->uri->segment(2);
+			$data['y']				=	$this->uri->segment(3);
+			$data['id']				=	$val;
+			$data['lessegments']	= 	$this->Parser->get_Un_awbl_export($val,$val2);
+			if( ! $data['lessegments']){
+				show_404();
 			}
+			$data['lespaiements']	= 	$this->Parser->get_paiement_awbl_detail_ex($val);
+			$data['lespaiments_efec']= 	$this->_paiements_effectues($data['lespaiements']);
+			$this->load->view('detail_bill_ex',$data);
+		}
 			public function deleteFacture_detail()
 			{
 				if($_SESSION['account']['code'] == ""){

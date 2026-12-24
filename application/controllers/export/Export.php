@@ -287,14 +287,6 @@ $data = array(
 'status'	=>'1'
 
 );
-$data_awb = array(
-'awb_number' => $this->input->post('awblnum'),
-'status'	=>'1'
-);
-$insert = array();
-$insert['awbl'] 		     =  $this->input->post('awblnum');
-$insert['segmentid'] 		 = 	$_POST['compagnie'];
-$insert['typeawbl'] 		 = 	'export';
 
 for ($i=0; $i<count($_POST['qt']) ; $i++) {
 if(!empty($_POST['qt'][$i]) && !empty($_POST['dim1'][$i]) && !empty($_POST['dim2'][$i]) && !empty($_POST['dim3'][$i])){
@@ -347,14 +339,8 @@ public function modifier_ajouter_warehouse()
 if($_SESSION['account']['code'] == ""){
 redirect('login');
 }
-if ($value){
-$this->session->set_flashdata('sms2','Ce code: '.html_escape($addawbl).' existe d&eacute;j&agrave;');
-redirect('warehouse');
-}
-
-else{
 $id=$_POST['warehouse'];
-$date = new DateTime(null, new DateTimeZone('America/Port-au-Prince'));
+// ladate (date de reception) n'est plus reecrite : la date de modification est dans modif_le
 $data = array(
 'nom_ch '	=> strtoupper($_POST['nom']),
 'prenom_ch' 	=> strtoupper($_POST['prenom']),
@@ -365,8 +351,7 @@ $data = array(
 'email_p'	=> $_POST['email'],
 'tel_p'	=> strtoupper($_POST['tel']),
 'remarque' 	=> strtoupper($_POST['remarque']),
-'nature_and_quantity'	=> strtoupper($_POST['nature_of_goods']),
-'ladate'	=> $date->format('Y-m-d H:i:s')
+'nature_and_quantity'	=> strtoupper($_POST['nature_of_goods'])
 );
 
 
@@ -377,7 +362,6 @@ if($is_true){
 redirect("modifier_warehouse/".$_POST['warehouse']);
 }else{
 redirect("modifier_warehouse/".$_POST['warehouse']);
-}
 }
 }
 
@@ -457,12 +441,18 @@ if( ! $destination){
 $this->session->set_flashdata('sms_add_manifeste2','Choisissez un Country of Unloading dans la liste.');
 redirect('creer-un-manifeste');
 }
+$flight = trim((string) $this->input->post('flight'));
+$date_vol = sigco_date_saisie($this->input->post('dateflt'));
+if($flight === '' || $date_vol === ''){
+$this->session->set_flashdata('sms_add_manifeste2','Le numero de vol et une date valide (jj/mm/aaaa) sont obligatoires.');
+redirect('creer-un-manifeste');
+}
 $data = array(
 
 'idcompagnie'	=> 	$compagnie,
 'air_craft' 		=> $_POST['air_craft'],
-'flight' 		=> $_POST['flight'],
-'date' 			=> chaineversdate($_POST['dateflt']),
+'flight' 		=> $flight,
+'date' 			=> $date_vol,
 'country_loading' 			=> $point ? $this->_country_loading($point->code) : 'HTPAP',
 'point_of_loading'		=> $point ? $point->nom : 'PORT-AU-PRINCE',
 'country_unloading' 			=> $destination->code,
@@ -492,11 +482,17 @@ if( ! $actuel){
 show_404();
 }
 $compagnie	=	$this->input->post('compagnie');
+$flight = trim((string) $this->input->post('flight'));
+$date_vol = sigco_date_saisie($this->input->post('dateflt'));
+if(empty($compagnie) || $flight === '' || $date_vol === ''){
+$this->session->set_flashdata('sms_add_manifeste2','La compagnie, le numero de vol et une date valide (jj/mm/aaaa) sont obligatoires.');
+redirect('modifier_un_manifeste/'.(int) $id);
+}
 $data = array(
 'idcompagnie'	=> 	$compagnie,
 'air_craft' 		=> $_POST['air_craft'],
-'flight' 		=> $_POST['flight'],
-'date' 			=> chaineversdate($_POST['dateflt']),
+'flight' 		=> $flight,
+'date' 			=> $date_vol,
 );
 // Point of Loading : choix valide => point + Country of Loading recalcule ; sinon inchange.
 $point = $this->Parser_export->referentiel_actif('loading', $this->input->post('point_of_loading'));
@@ -669,6 +665,8 @@ if($_SESSION['account']['code'] == ""){
 redirect('login');
 }
 
+$id = (int) $this->input->post('idmanifeste');
+$idvol = (int) $this->input->post('comp');
 if(isset($_POST['lesid'])){
 foreach($_POST['lesid'] as $row){
 $vol_valide2 = "";
@@ -679,13 +677,11 @@ $vol_valide2 = $_POST['vol_valide'.$row];
 $databill[]=array(
 'id_awbl'		=>$row,
 'id_manifeste'	=>$vol_valide2
-);
+) + sigco_traceur(TRUE);
 }
-$id = $_POST['idmanifeste'];
-$idvol = $_POST['comp'];
 $data=array(
 'status'		=>'1',
-);
+) + sigco_traceur(TRUE);
 // 	 echo "<pre>";
 // print_r($idvol.'/'.$id);
 //    echo "</pre>";
@@ -703,7 +699,7 @@ $id = $this->uri->segment(5);
 $idvol = $this->uri->segment(4);
 $data = array(
 'vol_fermer'	=> 	"1",
-);
+) + sigco_traceur(TRUE);
 $this->Parser_export->set_a_manifeste($id,$data);
 redirect("lister_awb_vol/".$idvol.'/'.$id);
 }
@@ -716,7 +712,7 @@ $id = $this->uri->segment(5);
 $idvol = $this->uri->segment(4);
 $data = array(
 'vol_fermer'	=> 	"0",
-);
+) + sigco_traceur(TRUE);
 $this->Parser_export->set_a_manifeste($id,$data);
 redirect("lister_awb_vol/".$idvol.'/'.$id);
 }
@@ -726,6 +722,8 @@ if($_SESSION['account']['code'] == ""){
 redirect('login');
 }
 
+$id = (int) $this->input->post('idmanifeste');
+$idvol = (int) $this->input->post('comp');
 if(isset($_POST['lesid'])){
 foreach($_POST['lesid'] as $row){
 $vol_valide2 = '0';
@@ -737,10 +735,8 @@ $vol_valide2 = $_POST['vol_valide'.$row];
 $databill[]=array(
 'id_awbl'		=>$row,
 'id_manifeste'	=>$vol_valide2
-);
+) + sigco_traceur(TRUE);
 }
-$id = $_POST['idmanifeste'];
-$idvol = $_POST['comp'];
 // 	 echo "<pre>";
 // print_r($databill);
 //    echo "</pre>";
@@ -806,23 +802,10 @@ public function ExpManifestxls()
 
 public function rech_manifeste()
 {
-if($_SESSION['account']['code'] == ""){
-redirect('login');
-}
-$data['lesmanifeste']= 	array();
 $data['act']		='e';
 $data['y']			='recherche';
-if(!empty($_POST['custum']) && empty($_POST['date1']) && empty($_POST['date2']) ){
-$data['lesmanifeste']= 	$this->Parser_export->recherche_vol($_POST['custum']);
-$this->session->no = $_POST['custum'];
-}else{
-if(empty($_POST['custum']) && !empty($_POST['date1']) && !empty($_POST['date2']) ){
-$data['lesmanifeste']= 	$this->Parser_export->recherche_vol_date(chaineVersDate($_POST['date1']),chaineVersDate($_POST['date2']));
-$this->session->no = chaineVersDate($_POST['date1']);
-$this->session->no = chaineVersDate($_POST['date2']);
-}
-}
-// print_r($data['lesmanifeste']);
+$data['periode']	= sigco_periode_recherche();
+$data['lesmanifeste']= 	$this->Parser_export->rechercher_manifestes($data['periode']);
 $data['page'] = 'export/recherche_manifeste';
 $this->load->view('template', $data);
 }
@@ -902,7 +885,6 @@ redirect('Airway_Bill');
 $no_warehouse	=	$this->input->post('no_warehouse');
 
 $res			=	$this->Parser_export->verify_warehouse($no_warehouse);
-$res2			=	$this->Parser_export->verify_warehouse2($no_warehouse);
 
 if ($res){
 
@@ -912,10 +894,8 @@ redirect('modifier_Airway_Bill/'.$addawbl);
 
 }else{
 
-foreach($res2 as $row){
-}
-// print_r($row->no_awbl);
-$this->session->set_flashdata('sms2','Ce code W/R #: '.html_escape($no_warehouse).'&nbsp;&nbsp;&nbsp;'.'AWB #:'.html_escape($row->no_awbl).'&nbsp;&nbsp;'.'erreur');
+$wr = $this->Parser_export->get_antrepot($no_warehouse);
+$this->session->set_flashdata('sms2','W/R # '.html_escape($no_warehouse).($wr ? ' : d&eacute;j&agrave; li&eacute; &agrave; l\'AWB '.html_escape($wr[0]->no_awbl) : ' introuvable').'.');
 redirect('Airway_Bill');
 }
 
@@ -933,12 +913,12 @@ $data['y']			='warehouse';
 
 $compagnie		=	$this->input->post('compagnie');
 $addawbl		=	$this->Parser_export->get_awb_bycom($compagnie);
-foreach($addawbl as $row){}
-$awb_bycomp=$row->awb;
 if (empty($addawbl)){
 $this->session->set_flashdata('sms2','Pas d\'AWB pour cette compagnie');
 redirect('Airway_Bill2/'.$this->input->post('no_warehouse'));
 }else{
+foreach($addawbl as $row){}
+$awb_bycomp=$row->awb;
 $value			=	$this->Parser_export->verify_awbl_table($row->awb);
 $value2			=	$this->Parser_export->verify_awbl($row->awb);
 if ($value){
@@ -953,7 +933,6 @@ redirect('Airway_Bill2/'.$this->input->post('no_warehouse'));
 $no_warehouse	=	$this->input->post('no_warehouse');
 
 $res			=	$this->Parser_export->verify_warehouse($no_warehouse);
-$res2			=	$this->Parser_export->verify_warehouse2($no_warehouse);
 
 if ($res){
 
@@ -963,11 +942,9 @@ redirect('modifier_Airway_Bill/'.$row->awb);
 
 }else{
 
-foreach($res2 as $row){
-}
-// print_r($row->no_awbl);
-// $this->session->set_flashdata('sms2','Ce code W/R #: '.$no_warehouse.'&nbsp;&nbsp;&nbsp;'.'AWB #:'.$row->no_awbl.'&nbsp;&nbsp;'.'erreur');
-// redirect('Airway_Bill2/'.$this->input->post('no_warehouse'));
+$wr = $this->Parser_export->get_antrepot($no_warehouse);
+$this->session->set_flashdata('sms2','W/R # '.html_escape($no_warehouse).($wr ? ' : d&eacute;j&agrave; li&eacute; &agrave; l\'AWB '.html_escape($wr[0]->no_awbl) : ' introuvable').'.');
+redirect('Airway_Bill2/'.$no_warehouse);
 }
 }
 
@@ -1134,7 +1111,6 @@ if($_SESSION['account']['code'] == ""){
 redirect('login');
 }
 $id = $_POST['id_awbl'];
-$date = new DateTime(null, new DateTimeZone('America/Port-au-Prince'));
 $data = array(
 'account_number_shipper'	=>strtoupper($_POST['account_number_shipper']),
 'name_shipper'	=> strtoupper($_POST['name_shipper']),
@@ -1185,12 +1161,12 @@ $data = array(
 'tax_pp'	=> strtoupper($_POST['tax_pp']),
 'qty'	=> strtoupper($_POST['qty_awbl2']),
 'total_freight'	=> strtoupper($_POST['freight_awbl2']),
-'total_weight_charge'	=> strtoupper($_POST['weight_charge_awbl2']),
-'datecreated'	=> $date->format('Y-m-d H:i:s')
+'total_weight_charge'	=> strtoupper($_POST['weight_charge_awbl2'])
 
 );
 
 
+$datapmt = array();
 $prepaid = 0;
 $collect = 0;
 $nocharge =0;
@@ -1302,7 +1278,7 @@ $data = array(
 // print_r($data);
 // echo "</pre>";
 //
-$this->Parser_export->update_awbl($id,$data);
+$this->Parser_export->update_awbl($id,$data + sigco_traceur(TRUE));
 $this->Parser_export->update_awbl2($_POST['awb_number'],$data);
 }
 public function add_other_charges()
@@ -1375,6 +1351,7 @@ $data['awb_data'] 	= $this->Parser_export->get_awb_data($id);
 $data['entitlement_agent']	= 	$this->Parser_export->entitlement_agent($id);
 $data['entitlement_carrier']	= 	$this->Parser_export->entitlement_carrier($id);
 $data['entitlement2'] 	= $this->Parser_export->get_entitlement2($id);
+$data['date_creation'] 	= $this->Parser_export->get_date_creation_awb($id);
 $this->load->view('pdf/export/awb_pdf',$data);
 }
 
@@ -1411,6 +1388,7 @@ $data['awb_data'] 	= $this->Parser_export->get_awb_data($id);
 $data['entitlement_agent']	= 	$this->Parser_export->entitlement_agent($id);
 $data['entitlement_carrier']	= 	$this->Parser_export->entitlement_carrier($id);
 $data['entitlement2'] 	= $this->Parser_export->get_entitlement2($id);
+$data['date_creation'] 	= $this->Parser_export->get_date_creation_awb($id);
 $this->load->view('pdf/export/awb_pdf',$data);
 }
 public function edit_awbl_export()

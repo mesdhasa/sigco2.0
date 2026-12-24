@@ -26,6 +26,10 @@ defined('BASEPATH') or exit('No direct script access allowed');
 // Valeur lue dans application/config/env.php (propre a chaque serveur)
 $config['base_url'] = sigco_env('base_url', '');
 
+// Fuseau horaire de l'activite : sans lui, "aujourd'hui" suit l'horloge du serveur (souvent UTC)
+// et passe au lendemain des 19 h ou 20 h, heure d'Haiti.
+date_default_timezone_set(sigco_env('timezone', 'America/Port-au-Prince'));
+
 /*
 |--------------------------------------------------------------------------
 | Index File

@@ -239,20 +239,32 @@ class Auth
 	}
 
 	/**
+	 * Regles d'un mot de passe : source unique, utilisee par le controle serveur ci-dessous et
+	 * par l'aide affichee pendant la saisie (vue mdp_regles). Motifs valables en PHP et en JavaScript.
+	 */
+	public function regles_mot_de_passe()
+	{
+		return array(
+			array('motif' => '^.{'.self::LONGUEUR_MIN_MDP.',}$', 'texte' => 'au moins '.self::LONGUEUR_MIN_MDP.' caracteres'),
+			array('motif' => '[A-Za-z]', 'texte' => 'au moins une lettre'),
+			array('motif' => '[0-9]', 'texte' => 'au moins un chiffre'),
+		);
+	}
+
+	/**
 	 * @return string|NULL message d'erreur, NULL si le mot de passe est acceptable
 	 */
 	public function valider_nouveau_mot_de_passe($mdp)
 	{
-		$mdp = (string) $mdp;
-		if (strlen($mdp) < self::LONGUEUR_MIN_MDP)
+		$manque = array();
+		foreach ($this->regles_mot_de_passe() as $regle)
 		{
-			return 'Le mot de passe doit contenir au moins '.self::LONGUEUR_MIN_MDP.' caracteres.';
+			if ( ! preg_match('/'.$regle['motif'].'/su', (string) $mdp))
+			{
+				$manque[] = $regle['texte'];
+			}
 		}
-		if (strtolower($mdp) === 'password' OR ! preg_match('/[A-Za-z]/', $mdp) OR ! preg_match('/[0-9]/', $mdp))
-		{
-			return 'Le mot de passe doit contenir des lettres et des chiffres.';
-		}
-		return NULL;
+		return $manque ? 'Mot de passe refuse. Il manque : '.implode(', ', $manque).'.' : NULL;
 	}
 
 	/** Mot de passe temporaire aleatoire (remplace l'ancien "password" fixe). */

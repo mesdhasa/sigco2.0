@@ -24,7 +24,7 @@ $resul = "";
 <i class="ace-icon fa fa-angle-double-right"></i>
 Bill an AWB
 </small>
-<?php if(strlen($nofacture)<15){?>
+<?php if($nofacture!="" && strlen($nofacture)<15){?>
 
 <small style="color:#000000; font-size:22px;">
 # invoice: <strong><?php echo $nofacture;?></strong>
@@ -200,7 +200,7 @@ Bill an AWB
 <i class="ace-icon fa fa-save"></i>
 Save
 </button>
-<?php if(strlen($nofacture)<15){?>
+<?php if($nofacture!="" && strlen($nofacture)<15){?>
 <!-- <a href="<?php echo base_url()?>facture/facturehtml/<?php echo $nofacture?>" target="_blank" class="btn btn-sm btn-primary">
 <i class="ace-icon fa fa-print"></i>
 Print
@@ -342,12 +342,14 @@ Add
 <br />
 <!-- -->
 
+<?php if($lespaiements){?>
 <a class="btn btn-sm btn-primary" href="#" onclick="confirmation_lien('Do you want to validate this transaction?','<?php echo base_url()?>facture/validerfacture_mesdhasa/f/rech/<?php echo $this->session->client?>/<?php echo $pmt->awbl.'/'.$row->segmentid?>/<?php echo $nofacture?>')">
 <i class="ace-icon fa fa-check"></i>
 Validate
 </a>
+<?php }?>
 
-<?php if(strlen($nofacture)<15){?>
+<?php if($nofacture!="" && strlen($nofacture)<15){?>
 <a class="btn btn-sm btn-success" href="<?php echo base_url()?>facture/searchFacture/p/rechp/<?php echo $nofacture;?>">
 <i class="ace-icon fa fa-money"></i>
 payment
