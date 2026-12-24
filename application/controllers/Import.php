@@ -77,23 +77,69 @@ class Import extends MY_Controller {
 		}
 	public function manifest()
 		{
-			if($_SESSION['account']['code'] == ""){
-				redirect('login');
-			}
-			$data['id']		=	$this->uri->segment(5);
+			$id = (int) $this->uri->segment(5);
+			$this->_vol_ouvert($id);
 			$data['act']	=	$this->uri->segment(3);
 			$data['y']		=	$this->uri->segment(4);
+
+			$xml = NULL;
+			if($this->input->method() === 'post'){
+				if(isset($_FILES['doc']) && $_FILES['doc']['error'] !== UPLOAD_ERR_OK){
+					$taille = in_array($_FILES['doc']['error'], array(UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE), TRUE);
+					$data['erreurs'] = array($taille
+						? 'Fichier trop volumineux (maximum du serveur : '.ini_get('upload_max_filesize').').'
+						: 'Le fichier n\'a pas ete recu. Choisissez-le de nouveau.');
+				}elseif(isset($_FILES['doc']) && is_uploaded_file($_FILES['doc']['tmp_name'])){
+					$xml = (string) file_get_contents($_FILES['doc']['tmp_name']);
+				}elseif($this->input->post('ficxml') !== NULL){
+					$xml = (string) $_POST['ficxml'];
+				}
+			}
+			if($xml !== NULL){
+				$this->load->library('manifeste_xml');
+				$lu = $this->manifeste_xml->lire($xml);
+				if($lu['awbl']){
+					// Garde pour CE vol uniquement : un XML ne peut pas etre enregistre dans un autre vol
+					$_SESSION['xml_vol'] = array('id' => $id, 'xml' => $xml);
+					redirect('import/xml/i/ajouter/'.$id);
+				}
+				$data['erreurs'] = $lu['erreurs'];
+			}elseif($this->uri->segment(6) === 'corriger' && isset($_SESSION['xml_vol']) && $_SESSION['xml_vol']['id'] === $id){
+				$xml = $_SESSION['xml_vol']['xml'];
+			}else{
+				unset($_SESSION['xml_vol']);
+			}
+			$data['id']		=	$id;
+			$data['str']	=	(string) $xml;
+			$data['vol']	=	$this->Parser->get_vol($id);
 			$this->load->view('traitement',$data);
+		}
+
+	/** Vol existant qui attend encore son manifeste, sinon retour a la liste avec un message. */
+	private function _vol_ouvert($id)
+		{
+			$vol = $this->Parser->get_vol($id);
+			if($vol && (int) $vol->status === 1){
+				return $vol;
+			}
+			unset($_SESSION['xml_vol']);
+			$this->session->set_flashdata('sms2', $vol
+				? 'Le vol '.html_escape($vol->custum).' a d&eacute;j&agrave; re&ccedil;u son manifeste. Cr&eacute;ez un nouveau vol pour importer un autre XML.'
+				: 'Vol introuvable.');
+			redirect('import/creer/i/ajouter');
 		}
 	public function xml()
 		{
-			if($_SESSION['account']['code'] == ""){
-				redirect('login');
+			$id = (int) $this->uri->segment(5);
+			$data['vol'] = $this->_vol_ouvert($id);
+			if( ! isset($_SESSION['xml_vol']) OR $_SESSION['xml_vol']['id'] !== $id){
+				redirect('import/manifest/i/ajouter/'.$id);
 			}
-			$data['idxml']	=	$this->uri->segment(5);
+			$this->load->library('manifeste_xml');
+			$data['manifeste']	=	$this->manifeste_xml->lire($_SESSION['xml_vol']['xml']);
+			$data['idxml']	=	$id;
 			$data['act']	=	$this->uri->segment(3);
 			$data['y']		=	$this->uri->segment(4);
-			$data['lessegments']= 	$this->Parser->get_segments();
 			$this->load->view('controlxml',$data);
 		}
 	public function add()
@@ -112,7 +158,6 @@ class Import extends MY_Controller {
 			}else{
 
 				$insert = array();
-				$insert['id'] 	  		=	null;
 				$insert['custum'] 		= 	$custum;
 				$insert['idcompagnie'] 	= 	$compagnie;
 				$insert['typesegment'] 	= 	'Import';
@@ -124,7 +169,7 @@ class Import extends MY_Controller {
 						$this->session->set_flashdata('sms','Inserer avec success.');
 						redirect('import/creer/i/ajouter');
 				}else{
-						$this->session->set_flashdata('sms','Veuillez contacter.......');
+						$this->session->set_flashdata('sms2','Le vol n\'a pas pu &ecirc;tre cr&eacute;&eacute;. Contactez l\'administrateur.');
 						redirect('import/creer/i/ajouter');
 				}
 			}
@@ -133,61 +178,26 @@ class Import extends MY_Controller {
 
 	public function save()
 		{
-
-			if($_SESSION['account']['code'] == ""){
-				redirect('login');
+			$id = (int) $this->input->post('id');
+			$this->_vol_ouvert($id);
+			if( ! isset($_SESSION['xml_vol']) OR $_SESSION['xml_vol']['id'] !== $id){
+				$this->session->set_flashdata('sms2', 'Le fichier XML n\'est plus en m&eacute;moire pour ce vol. Chargez-le de nouveau.');
+				redirect('import/manifest/i/ajouter/'.$id);
 			}
-			$is_set=false;
-			$data=array();
-			$segment=array(
-					'Customs_office_code'=>$_POST['Customs_office_code'],
-					'Voyage_number'=>$_POST['Voyage_number'],
-					'Date_of_departure'=>$_POST['Date_of_departure'],
-					'Date_of_arrival'=>$_POST['Date_of_arrival'],
-					'Time_of_arrival'=>$_POST['Time_of_arrival'],
-					'Carrier_code'=>$_POST['Carrier_code'],
-					'Carrier_name'=>$_POST['Carrier_name'],
-					'Carrier_address'=>$_POST['Carrier_address'],
-					'Mode_of_transport_code'=>$_POST['Mode_of_transport_code'],
-					'Identity_of_transporter'=>$_POST['Identity_of_transporter'],
-					'Nationality_of_transporter_code'=>$_POST['Nationality_of_transporter_code'],
-					'Place_of_transporter'=>$_POST['Place_of_transporter'],
-					'Registration_number_of_transport_code'=>$_POST['Registration_number_of_transport_code'],
-					'Date_of_registration'=>$_POST['Date_of_registration'],
-					'Master_information'=>$_POST['Master_information'],
-					'Place_of_departure_code'=>$_POST['Place_of_departure_code'],
-					'Place_of_destination_code'=>$_POST['Place_of_destination_code'],
-					'status' => $_POST['status']
-			);
-
-			$data=array(
-				'awbl'=>$_POST['ref'],
-				'qty'=>$_POST['packages'],
-				'qtytotal'=>$_POST['packages'],
-				'package'=>$_POST['description'],
-				'weight'=>$_POST['mass'],
-				'consignee'=>$_POST['name'],
-				'freight'=>$_POST['value'],
-				'currency'=>$_POST['currency'],
-				'notify_code'=>$_POST['notify_code'],
-				'notify_name'=>$_POST['notify_name'],
-				'notify_adress'=>$_POST['notify_address']
-				);
-	// echo "<pre>";
-	// 		print_r($data);
-	// 		echo "</pre>";
-	//
-	// 		die();
-
-			$is_set=$this->Parser->setBuilSegment('segment',$segment,'buil',$data,$_POST['id']);
-			if($is_set){
-				$this->session->set_flashdata('sms','XML upload&eacute; avec succ&egrave;s.');
-				redirect('import/creer/i/ajouter');
+			// Le XML est relu ici : rien ne transite par des champs caches du formulaire
+			$this->load->library('manifeste_xml');
+			$m = $this->manifeste_xml->lire($_SESSION['xml_vol']['xml']);
+			if($m['erreurs']){
+				redirect('import/xml/i/ajouter/'.$id);
 			}
-			else{
-				echo "error";
+			$r = $this->Parser->importer_manifeste($id, $m['segment'], $m['awbl']);
+			if( ! $r['ok']){
+				$this->session->set_flashdata('sms2', html_escape($r['message']));
+				redirect('import/xml/i/ajouter/'.$id);
 			}
-
+			unset($_SESSION['xml_vol']);
+			$this->session->set_flashdata('sms', 'XML enregistr&eacute; : '.html_escape($r['message']));
+			redirect('import/creer/i/ajouter');
 		}
 
 	public function pointage()
@@ -231,6 +241,11 @@ class Import extends MY_Controller {
 			$idsegment			=	$this->uri->segment(5);
 			$data['idvol']		= 	$idsegment;
 			$data['lessegments']= 	$this->Parser->get_awbl($idsegment);
+			$vol = $this->Parser->get_a_segment($idsegment);
+			if( ! $vol){
+				show_404();
+			}
+			$data['vol']		=	$vol[0];
 			$this->load->view('awbl',$data);
 		}
 	public function manifestxls()
@@ -261,23 +276,10 @@ class Import extends MY_Controller {
 
 	public function recherchevol()
 		{
-			if($_SESSION['account']['code'] == ""){
-				redirect('login');
-			}
-			$data['lessegments']= 	array();
 			$data['act']	=	$this->uri->segment(3);
 			$data['y']		=	$this->uri->segment(4);
-			if(!empty($_POST['custum']) && empty($_POST['date1']) && empty($_POST['date2']) ){
-				$data['lessegments']= 	$this->Parser->recherche_vol($_POST['custum']);
-				$this->session->no = $_POST['custum'];
-			}else{
-				if(empty($_POST['custum']) && !empty($_POST['date1']) && !empty($_POST['date2']) ){
-					$data['lessegments']= 	$this->Parser->recherche_vol_date(chaineVersDate($_POST['date1']),chaineVersDate($_POST['date2']));
-					$this->session->no = chaineVersDate($_POST['date1']);
-		      $this->session->no = chaineVersDate($_POST['date2']);
-				}
-			}
-			// print_r($data['lessegments']);
+			$data['periode']	=	sigco_periode_recherche();
+			$data['lessegments']	=	$this->Parser->rechercher_vols($data['periode']);
 			$this->load->view('lstvol',$data);
 		}
 	public function supprimerVol()
@@ -583,6 +585,7 @@ class Import extends MY_Controller {
 			redirect('login');
 		}
 		$id = $_POST['awbl'];
+		$segmentid = $this->input->post('segmentid'); // un AWB peut etre sur plusieurs vols
 
 		 $data=array(
 				'qty'			=>$_POST['qty'],
@@ -599,7 +602,7 @@ class Import extends MY_Controller {
 				'remarque'		=>$_POST['remarque']
 		);
 
-		$this->Parser->update_buill($id,$data);
+		$this->Parser->update_buill($id,$data,$segmentid);
 		redirect('import/notif/i/precol/'.$id);
 
 

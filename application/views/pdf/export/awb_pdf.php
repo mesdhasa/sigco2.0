@@ -1,6 +1,15 @@
 <?php
 // Compatibilite PHP 8 (Bloc 02) : initialisations implicites en PHP 7, obligatoires en PHP 8
 isset($other_charges) OR $other_charges = '';
+// cases vides sur un AWB pas encore rempli (sans colis, sans choix prepaid / collect)
+foreach (array('other_pp', 'other_coll', 'wt_val_pp', 'wt_val_c0ll', 'weight_charge_pp', 'weight_charge_cc', 'valuation_charge_pp', 'valuation_charge_cc', 'tax_pp', 'tax_cc') as $v)
+{
+	isset($$v) OR $$v = '';
+}
+foreach (array('totalpieces', 'total', 'totalvolum', 'lb') as $v)
+{
+	isset($$v) OR $$v = 0;
+}
 ?><?php
 /*DATA*/
 if(isset($_SESSION['droit']['a10']) and $_SESSION['droit']['a10']=="1"  ) {
@@ -87,17 +96,16 @@ $carriers_agent  = $name."<br>".$adresse."<br>".$ville;
  * - date  = date de creation de l'AWB ;
  * - place = localisation de l'utilisateur qui l'a cree (saisie dans sa fiche utilisateur) ;
  * - signature = nom de cet utilisateur.
- * AWB anterieur a la tracabilite (aucun createur enregistre) : utilisateur qui imprime, date du jour.
+ * AWB anterieur a la tracabilite (aucun createur enregistre) : nom laisse vide et date d'enregistrement
+ *   de l'AWB. Jamais l'utilisateur qui imprime : le document ne doit pas changer selon qui le consulte.
  * Localisation absente sur l'AWB : localisation actuelle du compte createur, puis sa ville. */
 $exec_id   = isset($data->cree_par_id) ? trim((string) $data->cree_par_id) : '';
 $exec_nom  = isset($data->cree_par_nom) ? trim((string) $data->cree_par_nom) : '';
 $exec_lieu = isset($data->cree_localisation) ? trim((string) $data->cree_localisation) : '';
 $exec_date = (isset($data->cree_le) && $data->cree_le) ? date('d/m/Y', strtotime($data->cree_le)) : '';
-if ($exec_nom === '')
+if ($exec_date === '' && ! empty($date_creation))
 {
-	$exec_id   = isset($_SESSION['account']['id']) ? (string) $_SESSION['account']['id'] : '';
-	$exec_nom  = trim((isset($_SESSION['account']['nom']) ? $_SESSION['account']['nom'] : '').' '.(isset($_SESSION['account']['prenom']) ? $_SESSION['account']['prenom'] : ''));
-	$exec_date = (new DateTime('now', new DateTimeZone('America/Port-au-Prince')))->format('d/m/Y');
+	$exec_date = date('d/m/Y', strtotime($date_creation));
 }
 if ($exec_lieu === '' && $exec_id !== '')
 {
@@ -233,12 +241,12 @@ $other_charges_due_carrier_cc="";
 }else {
   $other_charges_due_carrier_cc=$totalcarrier1;
 }
-if (round($weight_charge_pp+$totalagent+$totalcarrier,2)=="0") {
+if (round((float)$weight_charge_pp+$totalagent+$totalcarrier,2)=="0") {
 $total_pp="";
 }else {
   $total_pp=round((float)$weight_charge_pp+(float)$totalagent+(float)$totalcarrier+(float)$tax_pp+(float)$valuation_charge_pp,2);
 }
-if (round($weight_charge_cc+$totalagent1+$totalcarrier1,2)=="0") {
+if (round((float)$weight_charge_cc+$totalagent1+$totalcarrier1,2)=="0") {
 $total_cc="";
 }else {
   $total_cc=round((float)$weight_charge_cc+(float)$totalagent1+(float)$totalcarrier1+(float)$tax_cc+(float)$valuation_charge_cc,2);

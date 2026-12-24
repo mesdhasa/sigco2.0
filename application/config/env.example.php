@@ -13,6 +13,8 @@ return array(
 	'base_url'       => 'https://example.org/sigco/',
 	// true en production : cookies "Secure" et redirection HTTP -> HTTPS
 	'force_https'    => TRUE,
+	// Fuseau horaire utilise pour "aujourd'hui" et pour toutes les dates enregistrees
+	'timezone'       => 'America/Port-au-Prince',
 
 	'db_hostname'    => 'localhost',
 	'db_port'        => 3306,

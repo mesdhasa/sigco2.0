@@ -345,7 +345,8 @@ function confirmation_lien(titre,lien){
 
 }
 
-function confirmation_action(titre){
+// formulaire : selecteur du formulaire a envoyer ('#f1' par defaut)
+function confirmation_action(titre, formulaire){
 					$("#title-message").html(titre);
 					var dialog = $( "#dialog-message" ).removeClass('hide').dialog({
 						resizable: false,
@@ -359,8 +360,7 @@ function confirmation_action(titre){
 								html: "<i class='ace-icon fa fa-check bigger-110'></i>&nbsp; Oui",
 								"class" : "btn btn-primary btn-minier",
 								click: function() {
-									$('#f1').submit();
-									$( this ).dialog( "close" );
+									$(formulaire || '#f1').submit();									$( this ).dialog( "close" );
 								}
 							}
 							,

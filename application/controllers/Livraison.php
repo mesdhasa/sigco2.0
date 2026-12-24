@@ -12,163 +12,119 @@ class Livraison extends MY_Controller {
 	protected $acces = array();
 
 	protected $post_requis = array(
-		'livrer', 'livrer2',
+		'recherche', 'livrer', 'livrer2',
 	);
 
 
+	/**
+	 * Page de livraison, toujours vierge : la liste des colis choisis vit dans la page
+	 * (champs "deja"), pas en session. Actualiser la page repart donc de zero.
+	 */
 	public function index()
 	{
-		if($_SESSION['account']['code'] == ""){
-			redirect('login');
-		}
-			$data['act']	=	$this->uri->segment(3);
-			$data['y']		=	$this->uri->segment(4);
-			$this->load->view('livraison',$data);
+		$this->_page();
+	}
+
+	private function _page($livraison = NULL)
+	{
+		$data['act']		=	'l';
+		$data['y']			=	'liv';
+		$data['livraison']	=	$livraison;
+		$this->load->view('livraison',$data);
 	}
 	public function index_degroup()
 	{
-		if($_SESSION['account']['code'] == ""){
-			redirect('login');
-		}
-			$data['act']	=	$this->uri->segment(3);
-			$data['y']		=	$this->uri->segment(4);
-			$this->load->view('livraison2',$data);
+		redirect('livraison/index/l/liv'); // les deux formulaires sont sur la meme page
 	}
 
+	/**
+	 * Colis d'un code saisi (AWB, facture, autorisation de livraison, AWB degroupe), ajoutes a ceux
+	 * deja dans la page. En AJAX (saisie du code) : seulement les formulaires, sinon toute la page.
+	 */
 	public function recherche()
 	{
-		if($_SESSION['account']['code'] == ""){
-			redirect('login');
+		$code = (string) $this->input->post('noawbl');
+		$livraison = $this->Parser->rechercher_livraison($code, (array) $this->input->post('deja'));
+		if ($this->input->is_ajax_request())
+		{
+			$this->load->view('livraison_colis', array('livraison' => $livraison));
+			return;
 		}
-			$data['act']	=	$this->uri->segment(3);
-			$data['y']		=	$this->uri->segment(4);
-
-			if(isset($_POST['noawbl'])){
-  $val=$this->Parser->verify_degroup($_POST['noawbl']);
-
-	if ($val) {
-
-		$numlivraison = $this->Parser->get_nolivraison($_POST['noawbl']);
-		// 	 echo "<pre>";
-		// print_r($numlivraison);
-		// echo "</pre>";
-		$colisLivre = 0;
-		foreach($numlivraison as $r){
-			if($r->recupar2=='n'){
-			$_SESSION['lesno']['no'][] 		= $r->nolivraison;
-			$_SESSION['lesno']['awbl'][] 	= $r->awbl;
-			$_SESSION['lesno']['awbl_de'][] 	= $r->nobuil;
-			$_SESSION['lesno']['awbl_id'][] 	= $r->iddeg;
-			$_SESSION['lesno']['awbl_livrer'][] 	= $r->autorisation_livrer;
-			}else{
-				$colisLivre++;
-				$this->session->set_flashdata('sms','colis livré   '.$colisLivre . ' sur '. count($numlivraison));
-
-			}
-
-		}
-redirect('livraison/index_degroup/l/liv');
-	}else {
-
-		$numlivraison = $this->Parser->get_nolivraison2($_POST['noawbl']);
-		foreach($numlivraison as $r){
-			if($r->recupar=='n'){
-			$_SESSION['lesno']['no'][] 		= $r->nolivraison;
-			$_SESSION['lesno']['awbl'][] 	= $r->awbl;
-			}else{
-				$this->session->set_flashdata('sms','Ce colis est déjà livré.');
-		redirect('livraison/index/l/liv');
-			}
-
-		};
-	}
-
-			}
-			redirect('livraison/index/l/liv');
-
+		$this->_page($livraison);
 	}
 	public function vider_nolivraison()
 	{
-		if($_SESSION['account']['code'] == ""){
-			redirect('login');
-		}
-			unset($_SESSION['lesno']);
-			redirect('livraison/index/l/liv');
+		unset($_SESSION['lesno']); // ancienne liste gardee en session
+		redirect('livraison/index/l/liv');
+	}
+
+	private function _refuser_livraison($message)
+	{
+		$this->session->set_flashdata('sms', $message);
+		redirect('livraison/index/l/liv');
+	}
+
+	/** Date de livraison = jour du rapport de caisse ouvert (comme avant), sinon la date du jour. */
+	private function _date_livraison()
+	{
+		return $this->session->ladate ? $this->session->ladate : date('Y-m-d');
+	}
+
+	private function _livreur()
+	{
+		return mb_substr(trim($_SESSION['account']['prenom'].' '.$_SESSION['account']['nom']), 0, 50, 'UTF-8');
 	}
 
 	public function livrer()
 	{
-		if($_SESSION['account']['code'] == ""){
-			redirect('login');
+		$receveur = mb_substr(trim((string) $this->input->post('receveur')), 0, 50, 'UTF-8');
+		if (mb_strlen($receveur, 'UTF-8') < 2)
+		{
+			$this->_refuser_livraison('Veuillez saisir un receveur. Aucun colis n\'a ete livre.');
 		}
-			if(isset($_POST['receveur']) and $_POST['receveur']==""){
-				$this->session->set_flashdata('sms','Veuillez saisir un receveur.');
-				redirect('livraison/index/l/liv');
-			}else{
-
-				for($i=0;$i<count($_SESSION['lesno']['no']);$i++){
-
-					$data[]=array(
-							'datelivre'		=>$this->session->ladate,
-							'livrepar'		=>$_POST['received'],
-							'recupar'		=>$_POST['receveur'],
-							'nif'			=>$_POST['nif'],
-							'awbl'			=>$_SESSION['lesno']['awbl'][$i],
-							'nolivraison'=>$_SESSION['lesno']['no'][$i]
-							);
-
-					$datapointage[]=array(
-							'awbl'		=>$_SESSION['lesno']['awbl'][$i],
-							'pointerle'	=>$this->session->ladate,
-							'status'	=>'1'
-							);
-
-				}
-
-				$this->db->update_batch('buil',$data,'awbl');
-				$this->db->update_batch('tbl_pointage',$datapointage,'awbl');
-
-				unset($_SESSION['lesno']);
-			}
-
-			redirect('livraison/index/l/liv');
+		$n = $this->Parser->livrer_colis((array) $this->input->post('colis'), array(
+			'datelivre'	=> $this->_date_livraison(),
+			'livrepar'	=> $this->_livreur(),
+			'recupar'	=> $receveur,
+			'nif'		=> mb_substr(trim((string) $this->input->post('nif')), 0, 50, 'UTF-8'),
+		));
+		if ($n === 0)
+		{
+			$this->_refuser_livraison('Aucun colis a livrer : ils sont deja livres ou n\'ont pas d\'autorisation de livraison.');
+		}
+		$this->session->set_flashdata('sms_ok', $n.' colis livre(s) a '.$receveur.'.');
+		redirect('livraison/index/l/liv');
 	}
 	public function livrer2()
 	{
-
-
-		if($_SESSION['account']['code'] == ""){
-			redirect('login');
-		}
-
-		if(isset($_POST['livrer'])){
-			foreach ($_POST['livrer'] as $row) {
-				$data[]=array(
-						'livrer_le'		=>$this->session->ladate,
-						'livrepar2'		=>$_POST['received'],
-						'livrer'		=>"1",
-						'recupar2'		=>$_POST['receveur'.$row],
-						'nif2'			=>$_POST['nif'.$row],
-						'nobuil'			=>$_POST['awbl_de'.$row],
-						// 'nolivraison'=>$_POST['receveur'.$row]
-						'autorisation_livrer'=>$_POST['autorisation'.$row]
-						);
+		$lignes = array();
+		foreach ((array) $this->input->post('livrer') as $id)
+		{
+			$id = (int) $id;
+			$receveur = mb_substr(trim((string) $this->input->post('receveur'.$id)), 0, 50, 'UTF-8');
+			if (mb_strlen($receveur, 'UTF-8') < 2)
+			{
+				$this->_refuser_livraison('Veuillez saisir le receveur de chaque colis coche. Aucun colis n\'a ete livre.');
 			}
-		//
-		// 	echo "<pre>";
-		// print_r($data);
-		// 	echo "</pre>";
-
-		$this->db->update_batch('degroupage',$data,'nobuil');
-		 unset($_SESSION['lesno']);
-		 redirect('livraison/index/l/liv');
-
-		}else {
-			$this->session->set_flashdata('sms','veuillez cocher une case.');
-		 redirect('livraison/index_degroup/l/liv');
+			$lignes[$id] = array(
+				'livrer_le'	=> $this->_date_livraison(),
+				'livrepar2'	=> $this->_livreur(),
+				'livrer'		=> '1',
+				'recupar2'	=> $receveur,
+				'nif2'		=> mb_substr(trim((string) $this->input->post('nif'.$id)), 0, 50, 'UTF-8'),
+			);
 		}
-
-
+		if ( ! $lignes)
+		{
+			$this->_refuser_livraison('Veuillez cocher au moins un colis degroupe.');
+		}
+		$n = $this->Parser->livrer_degroupage($lignes);
+		if ($n === 0)
+		{
+			$this->_refuser_livraison('Aucun colis a livrer : ils sont deja livres ou n\'ont pas d\'autorisation de livraison.');
+		}
+		$this->session->set_flashdata('sms_ok', $n.' colis degroupe(s) livre(s).');
+		redirect('livraison/index/l/liv');
 	}
 	public function rap_livraison()
 		{

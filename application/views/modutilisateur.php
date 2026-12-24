@@ -65,9 +65,17 @@ foreach($utilisateur as $rs){}
 								<input type="text" class="form-control" id="telephone2" placeholder="T&eacute;l&eacute;phone 2"  value="<?php echo $rs->tel2?>"  name="telephone2">
 							</div>
 						<div class="form-group">
-								<label for="localisation">Localisation:</label>
-								<input type="text" class="form-control" id="localisation" placeholder="Localisation (lieu de travail)" value="<?php echo e(isset($rs->localisation) ? $rs->localisation : '')?>" name="localisation" maxlength="150">
-								<small class="text-muted">Imprim&eacute;e dans la case &laquo; at (place) &raquo; des AWB cr&eacute;&eacute;s par cet utilisateur (ex. A&Eacute;ROPORT TOUSSAINT LOUVERTURE, PORT-AU-PRINCE).</small>
+								<label for="localisation">Location:</label>
+								<?php $lieu_actuel = (string) $rs->localisation; $lieu_connu = ($lieu_actuel === ''); ?>
+								<select class="form-control" id="localisation" name="localisation">
+									<option value="">---</option>
+									<?php foreach($points as $pt){ $sel = ($pt->nom === $lieu_actuel); $lieu_connu = $lieu_connu || $sel; ?>
+									<option value="<?php echo e($pt->nom)?>"<?php echo $sel ? ' selected' : ''?>><?php echo e($pt->nom)?></option>
+									<?php } if( ! $lieu_connu){ ?>
+									<option value="<?php echo e($lieu_actuel)?>" selected><?php echo e($lieu_actuel)?> (valeur actuelle, hors liste)</option>
+									<?php } ?>
+								</select>
+								<small class="text-muted">Points of Loading configur&eacute;s. Imprim&eacute;e dans la case &laquo; at (place) &raquo; des AWB cr&eacute;&eacute;s par cet utilisateur.</small>
 							</div>
 
 						<div class="form-group">

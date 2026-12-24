@@ -67,6 +67,7 @@ $route['mot-de-passe-oublie'] 	= 'gestion_login/login/reset_mot_de_passe';
 $route['login_param/(:any)'] 	= 'gestion_login/login/$1';
 
 $route['audit'] = 'audit/index';
+$route['audit/historique'] = 'audit/historique';
 //EXPORT
 // Bloc 03
 $route['points-de-chargement'] 		= 'export/export/points_chargement';

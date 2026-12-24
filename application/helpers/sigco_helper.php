@@ -34,6 +34,48 @@ if ( ! function_exists('sigco_date'))
 	}
 }
 
+if ( ! function_exists('sigco_date_saisie'))
+{
+	/** Date saisie jj/mm/aaaa (ou aaaa-mm-jj) convertie en aaaa-mm-jj ; '' si vide ou invalide. */
+	function sigco_date_saisie($valeur)
+	{
+		$valeur = trim((string) $valeur);
+		if (preg_match('#^(\d{1,2})/(\d{1,2})/(\d{4})$#', $valeur, $m))
+		{
+			$valeur = sprintf('%04d-%02d-%02d', $m[3], $m[2], $m[1]);
+		}
+		$valeur = substr(sigco_date($valeur), 0, 10);
+		return $valeur === '0000-00-00' ? '' : $valeur;
+	}
+
+	/**
+	 * Periode d'une page de recherche de manifestes, d'apres le formulaire (date1, date2, custum).
+	 * Aucun critere : les manifestes du jour (heure d'Haiti, voir config.php).
+	 * Une seule date : ce jour-la. Un numero de vol seul : toutes les dates.
+	 *
+	 * @return array('date1', 'date2' => aaaa-mm-jj ou '', 'texte' => numero cherche, 'defaut' => bool)
+	 */
+	function sigco_periode_recherche()
+	{
+		$CI =& get_instance();
+		$date1 = sigco_date_saisie($CI->input->post('date1'));
+		$date2 = sigco_date_saisie($CI->input->post('date2'));
+		$texte = trim((string) $CI->input->post('custum'));
+		$defaut = ($date1 === '' && $date2 === '' && $texte === '');
+		if ($defaut)
+		{
+			$date1 = $date2 = date('Y-m-d');
+		}
+		$date1 = $date1 !== '' ? $date1 : $date2;
+		$date2 = $date2 !== '' ? $date2 : $date1;
+		if ($date1 > $date2)
+		{
+			list($date1, $date2) = array($date2, $date1);
+		}
+		return array('date1' => $date1, 'date2' => $date2, 'texte' => $texte, 'defaut' => $defaut);
+	}
+}
+
 if ( ! function_exists('sigco_type_awbl'))
 {
 	/** Type de document : import, export ou MESDHASA2 (casse libre, comme en base). */

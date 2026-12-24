@@ -17,6 +17,10 @@ $types = array('awb'=>'AWB (Export)', 'manifeste'=>'Manifestes', 'warehouse'=>'W
 
 	<div class="page-content">
 
+	<ul class="nav nav-tabs" style="margin-bottom:12px">
+		<li class="active"><a href="<?php echo base_url('audit')?>">Documents</a></li>
+		<li><a href="<?php echo base_url('audit/historique')?>">Historique des modifications</a></li>
+	</ul>
 	<form autocomplete="off" class="form-inline" action="<?php echo base_url()?>audit" method="GET">
 		<div class="form-group">
 			<label>Type :</label>
@@ -65,7 +69,7 @@ $types = array('awb'=>'AWB (Export)', 'manifeste'=>'Manifestes', 'warehouse'=>'W
 			$station = trim((string)$l->cree_entreprise.' '.(trim((string)$l->cree_localisation) !== '' ? (string)$l->cree_localisation : (string)$l->cree_ville)); ?>
 			<tr>
 				<td><?php echo $r; ?></td>
-				<td><strong><?php echo e($l->reference); ?></strong></td>
+				<td><a href="<?php echo base_url('audit/historique').'?'.e(http_build_query(array('type' => $type === 'awb' ? 'awb_export' : $type, 'reference' => $l->reference)))?>"><strong><?php echo e($l->reference); ?></strong></a></td>
 				<td><?php echo e($l->transporteur); ?></td>
 				<td><?php echo e($l->cree_par_nom); ?></td>
 				<td><?php echo e($station); ?></td>

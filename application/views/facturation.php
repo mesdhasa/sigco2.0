@@ -43,7 +43,7 @@ if(isset($_SESSION['sesnumber'])){
 						?>
 						<div class="row">
 							<div class="col-lg-12">
-							<?php echo form_open('facture/recherche','class="form-inline" style="margin-bottom:10px"');?>
+							<?php echo form_open('facture/recherche','data-sigco-recharge="'.base_url('facture').'" class="form-inline" style="margin-bottom:10px"');?>
 								<div class="form-group">
 									<label for="noawbl"><strong>AWB No.</strong></label>
 									<input autocomplete="off" type="text" name="noawbl" id="noawbl" class="form-control input-sm" placeholder="Numero d'AWB" value="<?php echo e($f_val('awb')); ?>" style="width:150px" />

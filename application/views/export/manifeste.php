@@ -36,7 +36,7 @@ CARGO MANIFEST
                 	<div class="form-group">
                       <label class="control-label col-sm-3" for="compagnie"><strong>Carrier</strong></label>
                       <div class="col-sm-9">
-                        <select  required class="form-control" name="compagnie" id="compagnie" onchange="return showcompagnie();">
+                        <select  required class="form-control" name="compagnie" id="compagnie">
                         <option value="">---- Carrier ----</option>
                         <?php foreach($compagnie as $row){?>
                         <option value="<?php echo $row->idcompagnie?>"><?php echo strtoupper($row->compagnie)?></option>
@@ -54,13 +54,13 @@ CARGO MANIFEST
                     <div class="form-group">
                       <label class="control-label col-sm-3" for="flight"><strong>Flight:</strong></label>
                       <div class="col-sm-9">
-                        <textarea name="flight" id="flight" placeholder="Flight" class="form-control"></textarea>
+                        <textarea name="flight" id="flight" placeholder="Flight" class="form-control" required></textarea>
                       </div>
                     </div>
                     <div class="form-group">
                    <label class="control-label col-sm-3" for="dateflt"><strong>Date:</strong></label>
                      <div class="col-sm-9">
-                        <input type="text" class="form-control" id="datecustum" placeholder="Date Flight" name="dateflt" value=""  />
+                        <input type="text" class="form-control" id="datecustum" placeholder="Date Flight" name="dateflt" value="" required />
                      </div>
                    </div>
                 <div class="form-group">

@@ -22,6 +22,10 @@ require_once("tete.php");
 	<strong><?php echo $this->session->flashdata('sms');?></strong>
 </div>
 <?php } ?>
+<?php if($this->session->flashdata('sms2')){?>
+<div class="alert alert-danger"><strong><?php echo e($this->session->flashdata('sms2'));?></strong></div>
+<?php } ?>
+<div class="alert alert-info">Mot de passe : SIGCO cr&eacute;e un mot de passe temporaire, affich&eacute; apr&egrave;s la sauvegarde. &Agrave; sa premi&egrave;re connexion, l'utilisateur doit choisir le sien : <strong><?php echo e(implode(', ', array_column(get_instance()->auth->regles_mot_de_passe(), 'texte')))?></strong>.</div>
 <?php echo form_open('utilisateur/ajouter');?>
 <div class="col-lg-6">
 	<div class="form-group">
@@ -58,15 +62,23 @@ require_once("tete.php");
 			<input type="text" class="form-control" id="telephone2" placeholder="T&eacute;l&eacute;phone 2" name="telephone2">
 		</div>
 	<div class="form-group">
-			<label for="localisation">Localisation:</label>
-			<input type="text" class="form-control" id="localisation" placeholder="Localisation (lieu de travail)" name="localisation" maxlength="150">
-			<small class="text-muted">Imprim&eacute;e dans la case &laquo; at (place) &raquo; des AWB cr&eacute;&eacute;s par cet utilisateur (ex. A&Eacute;ROPORT TOUSSAINT LOUVERTURE, PORT-AU-PRINCE).</small>
+			<label for="localisation">Location:</label>
+			<?php $lieu_actuel = ''; $lieu_connu = ($lieu_actuel === ''); ?>
+			<select class="form-control" id="localisation" name="localisation">
+				<option value="">---</option>
+				<?php foreach($points as $pt){ $sel = ($pt->nom === $lieu_actuel); $lieu_connu = $lieu_connu || $sel; ?>
+				<option value="<?php echo e($pt->nom)?>"<?php echo $sel ? ' selected' : ''?>><?php echo e($pt->nom)?></option>
+				<?php } if( ! $lieu_connu){ ?>
+				<option value="<?php echo e($lieu_actuel)?>" selected><?php echo e($lieu_actuel)?> (valeur actuelle, hors liste)</option>
+				<?php } ?>
+			</select>
+			<small class="text-muted">Points of Loading configur&eacute;s. Imprim&eacute;e dans la case &laquo; at (place) &raquo; des AWB cr&eacute;&eacute;s par cet utilisateur.</small>
 		</div>
 		<div class="form-group">
 				<label for="salutation">Groupe: (*)</label>
 				<select name="groupe" id="groupe" class="form-control" required>
-					<?php foreach($lesgroupes as $row){?>
 						<option value="">---</option>
+					<?php foreach($lesgroupes as $row){?>
 					<option value="<?php echo $row->idgroupe_user?>"><?php echo strtoupper($row->nom_groupe)?></option>
 
 					<?php }?>
@@ -115,7 +127,7 @@ require_once("tete.php");
 		Sauvegarder
 	</button>
 
-	<a href="<?php echo base_url()?>lister-les-contacts" class="btn btn-sm" data-dismiss="modal">
+	<a href="<?php echo base_url()?>utilisateur/lister/u/liste_utilisateur" class="btn btn-sm">
 		<i class="ace-icon fa fa-times"></i>
 		Fermer
 	</a>

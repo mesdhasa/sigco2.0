@@ -188,7 +188,7 @@ Archives AWB
 <?php if(isset($_SESSION['droit']['a12']) and $_SESSION['droit']['a12']=="1"){?>
 
 <li class="<?php if(isset($y) and $y=="liv") echo "active";?>">
-<a href="<?php echo base_url()?>livraison/vider_nolivraison/l/liv">
+<a href="<?php echo base_url()?>livraison/index/l/liv">
 <i class="menu-icon fa fa-caret-right"></i>
 Livrer un colis
 </a>

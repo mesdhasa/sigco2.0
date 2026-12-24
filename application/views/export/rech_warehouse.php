@@ -71,7 +71,7 @@ Recheche warehouse
                                   </br>
                   </div>
                   <div class="col-lg-6 col-lg-push-4">
-                    <?php echo form_open('export/export/antrepot','class="form-inline"');?>
+                    <?php echo form_open('export/export/antrepot','class="form-inline" data-sigco-recharge="vierge"');?>
                     <div class="input-group">
                       <input autocomplete="off" type="text" name="custum" id="custum" size="20%" class="form-control" placeholder="" value=""/>
                       <span class="input-group-btn">

@@ -32,7 +32,7 @@ require_once("tete.php");
 											?>
 											<div class="alert alert-danger alert-dismissible" role="alert">
 											  <button type="button" class="close" data-dismiss="alert" aria-label="Close"><span aria-hidden="true">&times;</span></button>
-											  <strong><?php echo $this->session->flashdata('sms2');?></strong>
+											  <strong><?php echo e($this->session->flashdata('sms2'));?></strong>
 											</div>
 											<?php } ?>
 										<li>
@@ -44,13 +44,14 @@ require_once("tete.php");
 										<li>
 										<div class="form-group">
 										<label>Nouveau mot de passe</label>
-										<input class="form-control" name="nmp" id="nmp" type="password" value="" required>
+										<input class="form-control" name="nmp" id="nmp" type="password" value="" autocomplete="new-password" required>
+<?php $this->load->view('mdp_regles'); ?>
 										</div>
 										</li>
 										<li>
 										<div class="form-group">
 										<label>Confirmer votre nouveau mot de passe</label>
-										<input class="form-control" name="cnmp" id="cnmp" type="password" value="" required>
+										<input class="form-control" name="cnmp" id="cnmp" type="password" value="" autocomplete="new-password" required>
 										</div>
 										</li>
 										<li>
@@ -72,7 +73,7 @@ require_once("tete.php");
 												Sauvegarder
 											</button>
 
-											<a href="<?php echo base_url()?>lister-les-contacts" class="btn btn-sm" data-dismiss="modal">
+											<a href="<?php echo base_url()?>home" class="btn btn-sm">
 												<i class="ace-icon fa fa-times"></i>
 												Fermer
 											</a>
